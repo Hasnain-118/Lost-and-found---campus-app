@@ -273,7 +273,7 @@ class _ReportLostItemScreenState extends State<ReportLostItemScreen> {
                           ),
                           const SizedBox(height: 6),
                           DropdownButtonFormField<String>(
-                            value: _selectedCategory,
+                            initialValue: _selectedCategory,
                             decoration: _inputStyle(),
                             items: ['Bags', 'Electronics', 'Keys']
                                 .map(
@@ -309,7 +309,7 @@ class _ReportLostItemScreenState extends State<ReportLostItemScreen> {
                           ),
                           const SizedBox(height: 6),
                           DropdownButtonFormField<String>(
-                            value: _selectedColor,
+                            initialValue: _selectedColor,
                             decoration: _inputStyle(),
                             items: ['Navy blue', 'Black', 'Red']
                                 .map(
@@ -474,7 +474,7 @@ class _ReportLostItemScreenState extends State<ReportLostItemScreen> {
                     ),
                     Switch(
                       value: _offerReward,
-                      activeColor: purple,
+                      activeThumbColor: purple,
                       onChanged: _isSubmitting
                           ? null
                           : (val) => setState(() => _offerReward = val),

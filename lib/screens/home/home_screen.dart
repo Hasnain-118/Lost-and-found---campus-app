@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import '../../navigation/main_shell.dart';
 import '../../widgets/app_menu_button.dart';
@@ -21,7 +22,10 @@ class _HomeScreenState extends State<HomeScreen> {
     'Keys',
   ];
 
+  bool get _firebaseReady => Firebase.apps.isNotEmpty;
+
   String _greetingName() {
+    if (!_firebaseReady) return 'Junaid';
     final user = FirebaseAuth.instance.currentUser;
     final displayName = user?.displayName?.trim() ?? '';
     if (displayName.isNotEmpty) {
@@ -307,11 +311,13 @@ class _HomeScreenState extends State<HomeScreen> {
 
               // Live Firestore Found Items + Default Cards
               StreamBuilder(
-                stream: FirebaseFirestore.instance
-                    .collection('found_items')
-                    .orderBy('createdAt', descending: true)
-                    .limit(4)
-                    .snapshots(),
+                stream: _firebaseReady
+                    ? FirebaseFirestore.instance
+                        .collection('found_items')
+                        .orderBy('createdAt', descending: true)
+                        .limit(4)
+                        .snapshots()
+                    : null,
                 builder: (context, snapshot) {
                   final defaultCards = [
                     {
@@ -381,11 +387,13 @@ class _HomeScreenState extends State<HomeScreen> {
 
               // Live Firestore Lost Items + Match Card Item
               StreamBuilder(
-                stream: FirebaseFirestore.instance
-                    .collection('lost_items')
-                    .orderBy('createdAt', descending: true)
-                    .limit(1)
-                    .snapshots(),
+                stream: _firebaseReady
+                    ? FirebaseFirestore.instance
+                        .collection('lost_items')
+                        .orderBy('createdAt', descending: true)
+                        .limit(1)
+                        .snapshots()
+                    : null,
                 builder: (context, snapshot) {
                   String matchTitle = 'Navy Herschel backpack';
                   String matchSubtitle = 'Your navy backpack · Central Library';
@@ -393,10 +401,9 @@ class _HomeScreenState extends State<HomeScreen> {
 
                   final snapData = snapshot.data;
                   if (snapData != null && snapData.docs.isNotEmpty) {
-                    final raw = snapData.docs.first.data();
-                    final latestLost = raw != null
-                        ? Map<String, dynamic>.from(raw as Map)
-                        : <String, dynamic>{};
+                    final latestLost = Map<String, dynamic>.from(
+                      snapData.docs.first.data(),
+                    );
                     final lostName =
                     (latestLost['itemName'] ?? '').toString().trim();
                     final lostLoc =

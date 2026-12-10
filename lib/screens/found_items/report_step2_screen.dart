@@ -194,7 +194,7 @@ class _ReportStep2ScreenState extends State<ReportStep2Screen> {
                           ),
                           const SizedBox(height: 6),
                           DropdownButtonFormField<String>(
-                            value: _selectedCategory,
+                            initialValue: _selectedCategory,
                             decoration: _inputStyle(),
                             items: ['Bags', 'Electronics', 'Keys']
                                 .map(
@@ -228,7 +228,7 @@ class _ReportStep2ScreenState extends State<ReportStep2Screen> {
                           ),
                           const SizedBox(height: 6),
                           DropdownButtonFormField<String>(
-                            value: _selectedColor,
+                            initialValue: _selectedColor,
                             decoration: _inputStyle(),
                             items: ['Navy blue', 'Black', 'Red']
                                 .map(

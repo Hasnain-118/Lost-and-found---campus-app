@@ -295,7 +295,7 @@ class _ReportStep3ScreenState extends State<ReportStep3Screen> {
               ),
               const SizedBox(height: 8),
               DropdownButtonFormField<String>(
-                value: _selectedLocation,
+                initialValue: _selectedLocation,
                 decoration: InputDecoration(
                   filled: true,
                   fillColor: Colors.white,
