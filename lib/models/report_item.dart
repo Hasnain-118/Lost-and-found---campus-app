@@ -1,4 +1,4 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
+﻿import 'package:cloud_firestore/cloud_firestore.dart';
 
 /// A single lost/found report shown in the "My reports" screen and edited by
 /// the edit form.
@@ -24,8 +24,8 @@ class ReportItem {
     required this.handoverOption,
     required this.createdAt,
     required this.imageAsset,
+    this.imageUrl = '',
     this.subtitleOverride = '',
-    this.isSample = false,
   });
 
   final String id;
@@ -50,15 +50,17 @@ class ReportItem {
   final DateTime createdAt;
   final String imageAsset;
 
+  /// Cloudinary secure URL (or any https image URL) stored in Firestore.
+  final String imageUrl;
+
   /// Used by the built-in preview reports that have a ready-made subtitle.
   final String subtitleOverride;
-
-  /// Preview reports cannot be edited or deleted in Firestore.
-  final bool isSample;
 
   bool get isLost => type != 'found';
 
   bool get isReturned => status.trim().toLowerCase() == 'returned';
+
+  bool get hasNetworkImage => imageUrl.trim().isNotEmpty;
 
   String get displayType => isLost ? 'Lost' : 'Found';
 
@@ -135,41 +137,12 @@ class ReportItem {
       handoverOption: (data['handoverOption'] ?? '').toString().trim(),
       createdAt: _dateTime(data['createdAt']),
       imageAsset: imageForCategory(category),
+      imageUrl: (data['imageUrl'] ?? '').toString().trim(),
     );
   }
 
   factory ReportItem.fromFirestore(String id, Map<String, dynamic>? data) {
     return ReportItem.fromMap(id, data ?? <String, dynamic>{});
-  }
-
-  factory ReportItem.sample({
-    required String id,
-    required String title,
-    required String subtitle,
-    required String type,
-    required String status,
-    required String image,
-  }) {
-    return ReportItem(
-      id: id,
-      type: type.trim().toLowerCase() == 'found' ? 'found' : 'lost',
-      itemName: title,
-      category: '',
-      color: '',
-      brand: '',
-      description: '',
-      location: '',
-      date: '',
-      time: '',
-      status: status,
-      offerReward: false,
-      secretDetail: '',
-      handoverOption: '',
-      createdAt: DateTime.fromMillisecondsSinceEpoch(0),
-      imageAsset: image,
-      subtitleOverride: subtitle,
-      isSample: true,
-    );
   }
 
   static String _text(dynamic value, String fallback) {

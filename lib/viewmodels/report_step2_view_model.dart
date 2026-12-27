@@ -1,20 +1,15 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 
 /// ViewModel for step 2 of the found-item report wizard (item details).
 class ReportStep2ViewModel extends ChangeNotifier {
   final formKey = GlobalKey<FormState>();
 
-  final itemNameController =
-      TextEditingController(text: 'Navy Herschel backpack');
-  final brandController = TextEditingController(text: 'Herschel');
-  final descriptionController = TextEditingController(
-    text:
-        'Navy canvas backpack with tan straps. Found on the bench by the library entrance.',
-  );
-  final dateFoundController = TextEditingController(text: '08 Oct 2026');
-  final timeFoundController = TextEditingController(text: '10:20 AM');
-  final secretDetailController =
-      TextEditingController(text: 'Inside pocket: a small red notebook');
+  final itemNameController = TextEditingController();
+  final brandController = TextEditingController();
+  final descriptionController = TextEditingController();
+  final dateFoundController = TextEditingController();
+  final timeFoundController = TextEditingController();
+  final secretDetailController = TextEditingController();
 
   String selectedCategory = 'Bags';
   String selectedColor = 'Navy blue';

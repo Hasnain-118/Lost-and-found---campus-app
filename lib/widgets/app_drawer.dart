@@ -45,8 +45,10 @@ class _AppDrawerState extends State<AppDrawer> {
     Navigator.of(context).pushNamed(routeName);
   }
 
-  void _logout(BuildContext context) {
+  Future<void> _logout(BuildContext context) async {
     Navigator.of(context).pop();
+    await viewModel.signOut();
+    if (!context.mounted) return;
     Navigator.of(context).pushNamedAndRemoveUntil('/login', (route) => false);
   }
 
@@ -92,30 +94,43 @@ class _AppDrawerState extends State<AppDrawer> {
                       ),
                       const SizedBox(width: 14),
                       Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: const [
-                            Text(
-                              AppDrawerViewModel.profileName,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                color: Colors.white,
-                                fontSize: 16,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                            SizedBox(height: 3),
-                            Text(
-                              AppDrawerViewModel.profileSubtitle,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                color: Colors.white70,
-                                fontSize: 11,
-                              ),
-                            ),
-                          ],
+                        child: StreamBuilder<Map<String, dynamic>?>(
+                          stream: viewModel.profileStream,
+                          builder: (context, snapshot) {
+                            final data = snapshot.data ?? const <String, dynamic>{};
+                            final name = (data['fullName'] ?? 'Campus member').toString().trim();
+                            final dept = (data['department'] ?? '').toString().trim();
+                            final campusId = (data['campusId'] ?? '').toString().trim();
+                            final subtitle = [
+                              if (dept.isNotEmpty) dept,
+                              if (campusId.isNotEmpty) campusId,
+                            ].join(' ? ');
+                            return Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  name.isEmpty ? 'Campus member' : name,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                                const SizedBox(height: 3),
+                                Text(
+                                  subtitle.isEmpty ? 'Your campus profile' : subtitle,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    color: Colors.white70,
+                                    fontSize: 11,
+                                  ),
+                                ),
+                              ],
+                            );
+                          },
                         ),
                       ),
                       const SizedBox(width: 4),

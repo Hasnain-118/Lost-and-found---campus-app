@@ -1,5 +1,6 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 
+import '../../models/report_item.dart';
 import '../../viewmodels/search_view_model.dart';
 import '../../widgets/app_menu_button.dart';
 
@@ -17,299 +18,18 @@ class _SearchScreenState extends State<SearchScreen> {
   void initState() {
     super.initState();
     viewModel = SearchViewModel();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _showFilterBottomSheet();
-    });
+    viewModel.addListener(_onChanged);
+  }
+
+  void _onChanged() {
+    if (mounted) setState(() {});
   }
 
   @override
   void dispose() {
+    viewModel.removeListener(_onChanged);
     viewModel.dispose();
     super.dispose();
-  }
-
-  void _showFilterBottomSheet() {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (context) {
-        return ListenableBuilder(
-          listenable: viewModel,
-          builder: (context, _) {
-            const purple = Color(0xFF5140EB);
-            return Container(
-              padding: const EdgeInsets.all(20),
-              decoration: const BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.only(
-                  topLeft: Radius.circular(24),
-                  topRight: Radius.circular(24),
-                ),
-              ),
-              child: SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Center(
-                      child: Container(
-                        width: 40,
-                        height: 4,
-                        decoration: BoxDecoration(
-                          color: Colors.grey.shade300,
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        const Text(
-                          'Filters',
-                          style: TextStyle(
-                            fontSize: 20,
-                            fontWeight: FontWeight.bold,
-                            color: Color(0xFF182237),
-                          ),
-                        ),
-                        TextButton(
-                          onPressed: viewModel.resetFilters,
-                          style: TextButton.styleFrom(
-                            backgroundColor: const Color(0xFFEFEDFF),
-                          ),
-                          child: const Text(
-                            'Reset',
-                            style: TextStyle(color: purple),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 16),
-                    const Text(
-                      'Category',
-                      style: TextStyle(fontWeight: FontWeight.w600),
-                    ),
-                    const SizedBox(height: 8),
-                    Row(
-                      children: SearchViewModel.categoryOptions.map((cat) {
-                        final isSelected = viewModel.selectedCategory == cat;
-                        return Padding(
-                          padding: const EdgeInsets.only(right: 8),
-                          child: ChoiceChip(
-                            label: Text(cat),
-                            selected: isSelected,
-                            selectedColor: const Color(0xFFEFEDFF),
-                            labelStyle: TextStyle(
-                              color: isSelected ? purple : Colors.blueGrey,
-                              fontWeight: isSelected
-                                  ? FontWeight.bold
-                                  : FontWeight.normal,
-                            ),
-                            onSelected: (val) => viewModel.setCategory(cat),
-                          ),
-                        );
-                      }).toList(),
-                    ),
-                    const SizedBox(height: 16),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const Text(
-                                'Date range',
-                                style: TextStyle(fontWeight: FontWeight.w600),
-                              ),
-                              const SizedBox(height: 8),
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 12,
-                                  vertical: 12,
-                                ),
-                                decoration: BoxDecoration(
-                                  border: Border.all(
-                                    color: const Color(0xFFE0E4EF),
-                                  ),
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
-                                child: Row(
-                                  mainAxisAlignment:
-                                      MainAxisAlignment.spaceBetween,
-                                  children: const [
-                                    Text(
-                                      'Last 7 days',
-                                      style: TextStyle(color: Colors.blueGrey),
-                                    ),
-                                    Icon(
-                                      Icons.calendar_today_outlined,
-                                      size: 18,
-                                      color: Colors.blueGrey,
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const Text(
-                                'Campus location',
-                                style: TextStyle(fontWeight: FontWeight.w600),
-                              ),
-                              const SizedBox(height: 8),
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 12,
-                                  vertical: 4,
-                                ),
-                                decoration: BoxDecoration(
-                                  border: Border.all(
-                                    color: const Color(0xFFE0E4EF),
-                                  ),
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
-                                child: DropdownButtonHideUnderline(
-                                  child: DropdownButton<String>(
-                                    value: viewModel.selectedLocation,
-                                    isExpanded: true,
-                                    items: SearchViewModel.locationOptions
-                                        .map(
-                                          (loc) => DropdownMenuItem(
-                                            value: loc,
-                                            child: Text(loc),
-                                          ),
-                                        )
-                                        .toList(),
-                                    onChanged: (val) {
-                                      if (val != null) {
-                                        viewModel.setLocation(val);
-                                      }
-                                    },
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 16),
-                    const Text(
-                      'Color',
-                      style: TextStyle(fontWeight: FontWeight.w600),
-                    ),
-                    const SizedBox(height: 8),
-                    Row(
-                      children: [
-                        ...List.generate(
-                          SearchViewModel.colorOptions.length,
-                          (index) {
-                            final isSelected =
-                                viewModel.selectedColorIndex == index;
-                            final color = SearchViewModel.colorOptions[index];
-                            return GestureDetector(
-                              onTap: () => viewModel.setColorIndex(index),
-                              child: Container(
-                                margin: const EdgeInsets.only(right: 10),
-                                padding: const EdgeInsets.all(2),
-                                decoration: BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  border: Border.all(
-                                    color: isSelected
-                                        ? purple
-                                        : Colors.transparent,
-                                    width: 2,
-                                  ),
-                                ),
-                                child: CircleAvatar(
-                                  radius: 14,
-                                  backgroundColor: color,
-                                  child: color == Colors.white
-                                      ? Container(
-                                          decoration: BoxDecoration(
-                                            shape: BoxShape.circle,
-                                            border: Border.all(
-                                              color: Colors.grey.shade300,
-                                            ),
-                                          ),
-                                        )
-                                      : null,
-                                ),
-                              ),
-                            );
-                          },
-                        ),
-                        const SizedBox(width: 6),
-                        const Text(
-                          'Navy selected',
-                          style: TextStyle(
-                            color: Colors.blueGrey,
-                            fontSize: 13,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 16),
-                    const Text(
-                      'Status',
-                      style: TextStyle(fontWeight: FontWeight.w600),
-                    ),
-                    const SizedBox(height: 8),
-                    Row(
-                      children: SearchViewModel.statusOptions.map((st) {
-                        final isSelected = viewModel.selectedStatus == st;
-                        return Padding(
-                          padding: const EdgeInsets.only(right: 8),
-                          child: ChoiceChip(
-                            label: Text(st),
-                            selected: isSelected,
-                            selectedColor: const Color(0xFFE8F8F0),
-                            labelStyle: TextStyle(
-                              color: isSelected
-                                  ? const Color(0xFF059669)
-                                  : Colors.blueGrey,
-                              fontWeight: isSelected
-                                  ? FontWeight.bold
-                                  : FontWeight.normal,
-                            ),
-                            onSelected: (val) => viewModel.setStatus(st),
-                          ),
-                        );
-                      }).toList(),
-                    ),
-                    const SizedBox(height: 24),
-                    SizedBox(
-                      width: double.infinity,
-                      height: 50,
-                      child: FilledButton(
-                        style: FilledButton.styleFrom(
-                          backgroundColor: purple,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(14),
-                          ),
-                        ),
-                        onPressed: () => Navigator.pop(context),
-                        child: Text(
-                          viewModel.resultButtonLabel,
-                          style: const TextStyle(fontWeight: FontWeight.bold),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            );
-          },
-        );
-      },
-    );
   }
 
   @override
@@ -317,92 +37,199 @@ class _SearchScreenState extends State<SearchScreen> {
     const purple = Color(0xFF5140EB);
     const background = Color(0xFFF8F9FD);
 
-    return ListenableBuilder(
-      listenable: viewModel,
-      builder: (context, _) {
-        return Scaffold(
-          backgroundColor: background,
-          appBar: AppBar(
-            backgroundColor: background,
-            elevation: 0,
-            leading: const AppMenuButton(),
-            title: const Text(
-              'Find your item',
-              style: TextStyle(
-                color: Color(0xFF182237),
-                fontWeight: FontWeight.bold,
+    return Scaffold(
+      backgroundColor: background,
+      appBar: AppBar(
+        backgroundColor: background,
+        elevation: 0,
+        leading: const AppMenuButton(),
+        title: const Text(
+          'Search',
+          style: TextStyle(color: Color(0xFF182237), fontWeight: FontWeight.bold, fontSize: 20),
+        ),
+      ),
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              TextField(
+                controller: viewModel.searchController,
+                onChanged: viewModel.setQuery,
+                decoration: InputDecoration(
+                  hintText: 'Search by item, location, category...',
+                  prefixIcon: const Icon(Icons.search),
+                  suffixIcon: viewModel.searchController.text.isEmpty
+                      ? null
+                      : IconButton(
+                          icon: const Icon(Icons.close),
+                          onPressed: () {
+                            viewModel.searchController.clear();
+                            viewModel.setQuery('');
+                          },
+                        ),
+                  filled: true,
+                  fillColor: Colors.white,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: const BorderSide(color: Color(0xFFE0E4EF)),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: const BorderSide(color: Color(0xFFE0E4EF)),
+                  ),
+                ),
               ),
-            ),
-          ),
-          body: Padding(
-            padding: const EdgeInsets.all(20),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                TextField(
-                  controller: viewModel.searchController,
-                  decoration: InputDecoration(
-                    prefixIcon: const Icon(Icons.search, color: Colors.grey),
-                    suffixIcon: IconButton(
-                      icon: const Icon(Icons.tune, color: purple),
-                      onPressed: _showFilterBottomSheet,
-                    ),
-                    filled: true,
-                    fillColor: Colors.white,
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(16),
-                      borderSide: const BorderSide(color: Color(0xFFE0E4EF)),
-                    ),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(16),
-                      borderSide: const BorderSide(color: Color(0xFFE0E4EF)),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: DropdownButtonFormField<String>(
+                      initialValue: viewModel.selectedCategory,
+                      decoration: _decoration('Category'),
+                      items: SearchViewModel.categoryOptions
+                          .map((c) => DropdownMenuItem(value: c, child: Text(c, overflow: TextOverflow.ellipsis)))
+                          .toList(),
+                      onChanged: (v) => viewModel.setCategory(v ?? 'All'),
                     ),
                   ),
-                ),
-                const SizedBox(height: 24),
-                const Text(
-                  'Recent searches',
-                  style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.bold,
-                    color: Color(0xFF182237),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: DropdownButtonFormField<String>(
+                      initialValue: viewModel.selectedStatus,
+                      decoration: _decoration('Status'),
+                      items: SearchViewModel.statusOptions
+                          .map((s) => DropdownMenuItem(value: s, child: Text(s)))
+                          .toList(),
+                      onChanged: (v) => viewModel.setStatus(v ?? 'All'),
+                    ),
                   ),
-                ),
-                const SizedBox(height: 12),
-                ...viewModel.recentSearches.map((item) {
-                  return Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 8),
-                    child: Row(
+                ],
+              ),
+              const SizedBox(height: 10),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton(onPressed: viewModel.resetFilters, child: const Text('Reset filters')),
+              ),
+              const SizedBox(height: 4),
+              Expanded(
+                child: StreamBuilder<List<ReportItem>>(
+                  stream: viewModel.reportsStream,
+                  builder: (context, snapshot) {
+                    final all = snapshot.data ?? const <ReportItem>[];
+                    final results = viewModel.filtered(all);
+
+                    if (snapshot.connectionState == ConnectionState.waiting) {
+                      return const Center(child: CircularProgressIndicator());
+                    }
+
+                    if (results.isEmpty) {
+                      return const Center(
+                        child: Text('No matching items found.', style: TextStyle(color: Colors.blueGrey)),
+                      );
+                    }
+
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Icon(
-                          Icons.history,
-                          color: Colors.blueGrey,
-                          size: 20,
-                        ),
-                        const SizedBox(width: 12),
+                        Text('${results.length} result${results.length == 1 ? '' : 's'}',
+                            style: const TextStyle(fontSize: 12, color: Colors.blueGrey, fontWeight: FontWeight.w600)),
+                        const SizedBox(height: 8),
                         Expanded(
-                          child: Text(
-                            item,
-                            style: const TextStyle(color: Colors.blueGrey),
-                          ),
-                        ),
-                        GestureDetector(
-                          onTap: () => viewModel.removeRecentSearch(item),
-                          child: const Icon(
-                            Icons.close,
-                            color: Colors.blueGrey,
-                            size: 18,
+                          child: ListView.builder(
+                            itemCount: results.length,
+                            itemBuilder: (context, index) {
+                              final item = results[index];
+                              final isFound = !item.isLost && !item.isReturned;
+                              final isLost = item.isLost && !item.isReturned;
+                              final badgeColor = item.isReturned
+                                  ? const Color(0xFF059669)
+                                  : (isFound ? const Color(0xFF059669) : const Color(0xFFE65100));
+                              final badgeBg = item.isReturned
+                                  ? const Color(0xFFE8F8F0)
+                                  : (isFound ? const Color(0xFFE8F8F0) : const Color(0xFFFFF3E0));
+                              final badgeLabel = item.isReturned ? 'Returned' : (isLost ? 'Lost' : 'Found');
+
+                              return Container(
+                                margin: const EdgeInsets.only(bottom: 12),
+                                padding: const EdgeInsets.all(12),
+                                decoration: BoxDecoration(
+                                  color: Colors.white,
+                                  borderRadius: BorderRadius.circular(16),
+                                  border: Border.all(color: const Color(0xFFE0E4EF)),
+                                ),
+                                child: Row(
+                                  children: [
+                                    ClipRRect(
+                                      borderRadius: BorderRadius.circular(12),
+                                      child: item.hasNetworkImage
+                                          ? Image.network(
+                                              item.imageUrl,
+                                              width: 56,
+                                              height: 56,
+                                              fit: BoxFit.cover,
+                                              errorBuilder: (context, error, stackTrace) => Image.asset(
+                                                item.imageAsset, width: 56, height: 56, fit: BoxFit.cover),
+                                            )
+                                          : Image.asset(
+                                              item.imageAsset,
+                                              width: 56,
+                                              height: 56,
+                                              fit: BoxFit.cover,
+                                              errorBuilder: (context, error, stackTrace) => Container(
+                                                width: 56, height: 56, color: const Color(0xFFEFEDFF),
+                                                child: const Icon(Icons.inventory_2_outlined, color: purple),
+                                              ),
+                                            ),
+                                    ),
+                                    const SizedBox(width: 12),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        children: [
+                                          Text(item.itemName,
+                                              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: Color(0xFF182237))),
+                                          const SizedBox(height: 2),
+                                          Text(item.subtitle,
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: const TextStyle(fontSize: 11, color: Colors.blueGrey)),
+                                          const SizedBox(height: 6),
+                                          Container(
+                                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                            decoration: BoxDecoration(color: badgeBg, borderRadius: BorderRadius.circular(8)),
+                                            child: Text(badgeLabel, style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: badgeColor)),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              );
+                            },
                           ),
                         ),
                       ],
-                    ),
-                  );
-                }).toList(),
-              ],
-            ),
+                    );
+                  },
+                ),
+              ),
+            ],
           ),
-        );
-      },
+        ),
+      ),
+    );
+  }
+
+  InputDecoration _decoration(String label) {
+    return InputDecoration(
+      labelText: label,
+      filled: true,
+      fillColor: Colors.white,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFFE0E4EF))),
+      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFFE0E4EF))),
     );
   }
 }

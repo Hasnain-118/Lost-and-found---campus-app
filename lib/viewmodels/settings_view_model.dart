@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 
 import '../services/auth_repository.dart';
 
@@ -10,10 +10,13 @@ class SettingsViewModel extends ChangeNotifier {
   final AuthRepository _authRepository;
 
   static const List<(IconData, String)> options = [
-    (Icons.person_outline, 'Edit profile'),
-    (Icons.notifications_none, 'Notification preferences'),
+    (Icons.person_outline, 'Profile'),
+    (Icons.notifications_none, 'Notifications'),
     (Icons.lock_outline, 'Privacy'),
   ];
+
+  Stream<Map<String, dynamic>?> get profileStream => _authRepository.watchCurrentUserProfile();
+  String? get email => _authRepository.currentUserEmail;
 
   Future<void> logout() async {
     await _authRepository.signOut();

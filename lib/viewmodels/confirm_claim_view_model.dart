@@ -6,18 +6,18 @@ import 'package:flutter/material.dart';
 class ConfirmClaimViewModel extends ChangeNotifier {
   final formKey = GlobalKey<FormState>();
   final frontPocketController =
-      TextEditingController(text: 'A small red notebook');
+      TextEditingController(text: '');
   final distinctiveMarkController = TextEditingController(
-    text: 'Tan leather straps; scratch on buckle',
+    text: '',
   );
   final lastLocationController =
-      TextEditingController(text: 'Library entrance bench at 10 AM');
+      TextEditingController(text: '');
 
-  static const String itemTitle = 'Navy Herschel backpack';
+  static const String itemTitle = 'Selected item';
   static const String itemSubtitle = 'Found by Sara · Report F-2084';
-  static const String matchLabel = '94% match';
+  static const String matchLabel = 'Match';
   static const String instructions =
-      'Answer Sara\'s questions. These details won\'t appear on the public report.';
+      'Answer the verification questions. These details will not appear publicly.';
   static const String whatHappensNext =
       'Sara reviews your answers. Once approved, chat opens so you can arrange a safe return.';
 
