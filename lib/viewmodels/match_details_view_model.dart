@@ -6,24 +6,24 @@ import '../models/campus_item.dart';
 class MatchDetailsViewModel extends ChangeNotifier {
   final CampusItem lostItem = const CampusItem(
     id: 'lost-compare',
-    title: 'Navy Herschel backpack',
+    title: 'Lost item',
     subtitle: 'Library · 8 Oct',
     status: 'Lost',
     category: 'Bags',
-    imageAsset: 'assets/images/bagpack.png',
+    imageAsset: 'assets/images/backpack.png',
   );
 
   final CampusItem foundItem = const CampusItem(
     id: 'found-compare',
-    title: 'iphone 14 pro max',
+    title: 'Found item',
     subtitle: 'Cafe · 10 Oct',
     status: 'Found',
     category: 'Electronics',
     imageAsset: 'assets/images/phone.png',
   );
 
-  final String matchScore = '94%';
-  final String matchHeadline = 'A strong match';
+  final String matchScore = '--';
+  final String matchHeadline = 'Possible match';
   final String matchSubtitle =
       'These reports share the details that matter.';
   final String footnote =

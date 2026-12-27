@@ -1,10 +1,9 @@
-import 'dart:io';
-import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../viewmodels/report_step1_view_model.dart';
 import '../../widgets/app_menu_button.dart';
+import '../../widgets/picked_image_preview.dart';
 
 class ReportStep1Screen extends StatefulWidget {
   const ReportStep1Screen({super.key});
@@ -41,11 +40,13 @@ class _ReportStep1ScreenState extends State<ReportStep1Screen> {
     super.dispose();
   }
 
-  void _continueToDetails() {
+  Future<void> _continueToDetails() async {
+    final payload = await viewModel.uploadAndBuildPayload();
+    if (!mounted || payload == null) return;
     Navigator.pushNamed(
       context,
       '/report-step2',
-      arguments: viewModel.buildStepPayload(),
+      arguments: payload,
     );
   }
 
@@ -65,16 +66,14 @@ class _ReportStep1ScreenState extends State<ReportStep1Screen> {
             ),
             child: ClipRRect(
               borderRadius: BorderRadius.circular(16),
-              child: kIsWeb
-                  ? Image.network(photo.path, fit: BoxFit.cover)
-                  : Image.file(File(photo.path), fit: BoxFit.cover),
+              child: PickedImagePreview(file: photo, fit: BoxFit.cover),
             ),
           ),
           Positioned(
             top: 4,
             right: 4,
             child: GestureDetector(
-              onTap: () => viewModel.removePhoto(index),
+              onTap: viewModel.isUploading ? null : () => viewModel.removePhoto(index),
               child: Container(
                 padding: const EdgeInsets.all(4),
                 decoration: const BoxDecoration(
@@ -89,7 +88,7 @@ class _ReportStep1ScreenState extends State<ReportStep1Screen> {
       );
     } else if (index == viewModel.selectedPhotos.length) {
       return GestureDetector(
-        onTap: () => viewModel.pickImage(ImageSource.gallery),
+        onTap: viewModel.isUploading ? null : () => viewModel.pickImage(ImageSource.gallery),
         child: Container(
           height: 120,
           decoration: BoxDecoration(
@@ -141,7 +140,7 @@ class _ReportStep1ScreenState extends State<ReportStep1Screen> {
         elevation: 0,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back, color: Color(0xFF182237)),
-          onPressed: () => Navigator.pop(context),
+          onPressed: viewModel.isUploading ? null : () => Navigator.pop(context),
         ),
         title: const Text(
           'Report a found item',
@@ -252,7 +251,7 @@ class _ReportStep1ScreenState extends State<ReportStep1Screen> {
                         ),
                         side: const BorderSide(color: Color(0xFFE0E4EF)),
                       ),
-                      onPressed: () => viewModel.pickImage(ImageSource.camera),
+                      onPressed: viewModel.isUploading ? null : () => viewModel.pickImage(ImageSource.camera),
                       icon: const Icon(
                         Icons.camera_alt_outlined,
                         color: purple,
@@ -274,7 +273,7 @@ class _ReportStep1ScreenState extends State<ReportStep1Screen> {
                         ),
                         side: const BorderSide(color: Color(0xFFE0E4EF)),
                       ),
-                      onPressed: () => viewModel.pickImage(ImageSource.gallery),
+                      onPressed: viewModel.isUploading ? null : () => viewModel.pickImage(ImageSource.gallery),
                       icon: const Icon(
                         Icons.photo_library_outlined,
                         color: purple,
@@ -351,21 +350,30 @@ class _ReportStep1ScreenState extends State<ReportStep1Screen> {
                       borderRadius: BorderRadius.circular(14),
                     ),
                   ),
-                  onPressed: _continueToDetails,
-                  child: const Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(Icons.arrow_forward, size: 18),
-                      SizedBox(width: 8),
-                      Text(
-                        'Continue to details',
-                        style: TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 15,
+                  onPressed: viewModel.isUploading ? null : _continueToDetails,
+                  child: viewModel.isUploading
+                      ? const SizedBox(
+                          width: 22,
+                          height: 22,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2.5,
+                            color: Colors.white,
+                          ),
+                        )
+                      : const Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(Icons.arrow_forward, size: 18),
+                            SizedBox(width: 8),
+                            Text(
+                              'Continue to details',
+                              style: TextStyle(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 15,
+                              ),
+                            ),
+                          ],
                         ),
-                      ),
-                    ],
-                  ),
                 ),
               ),
             ],

@@ -1,6 +1,7 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../services/cloudinary_service.dart';
 import '../services/reports_repository.dart';
 
 /// ViewModel for the Report a Lost Item screen.
@@ -10,34 +11,36 @@ import '../services/reports_repository.dart';
 class ReportLostItemViewModel extends ChangeNotifier {
   ReportLostItemViewModel({
     ReportsRepository? reportsRepository,
+    CloudinaryService? cloudinaryService,
     ImagePicker? picker,
     this.onSuccess,
     this.onMessage,
   })  : _reportsRepository = reportsRepository ?? FirestoreReportsRepository(),
+        _cloudinaryService = cloudinaryService ?? CloudinaryService(),
         _picker = picker ?? ImagePicker();
 
   final ReportsRepository _reportsRepository;
+  final CloudinaryService _cloudinaryService;
   final ImagePicker _picker;
   final VoidCallback? onSuccess;
   final void Function(String message)? onMessage;
 
   final formKey = GlobalKey<FormState>();
 
-  final itemNameController =
-      TextEditingController(text: 'Navy Herschel backpack');
-  final brandController = TextEditingController(text: 'Herschel');
-  final identifiersController =
-      TextEditingController(text: 'Tan straps; red notebook inside');
-  final locationController =
-      TextEditingController(text: 'Central Library entrance');
-  final dateController = TextEditingController(text: '08 Oct 2026');
-  final timeController = TextEditingController(text: '10:00 AM');
+  final itemNameController = TextEditingController();
+  final brandController = TextEditingController();
+  final identifiersController = TextEditingController();
+  final locationController = TextEditingController();
+  final dateController = TextEditingController();
+  final timeController = TextEditingController();
 
   String selectedCategory = 'Bags';
   String selectedColor = 'Navy blue';
   bool offerReward = false;
   bool isSubmitting = false;
+  bool isUploadingImage = false;
   XFile? selectedPhoto;
+  String? uploadedImageUrl;
 
   static const List<String> categoryOptions = ['Bags', 'Electronics', 'Keys'];
   static const List<String> colorOptions = ['Navy blue', 'Black', 'Red'];
@@ -65,18 +68,20 @@ class ReportLostItemViewModel extends ChangeNotifier {
   }
 
   Future<void> pickImage() async {
-    if (isSubmitting) return;
+    if (isSubmitting || isUploadingImage) return;
     try {
       final XFile? pickedFile = await _picker.pickImage(
         source: ImageSource.gallery,
-        imageQuality: 80,
+        imageQuality: 85,
+        maxWidth: 1600,
       );
       if (pickedFile != null) {
         selectedPhoto = pickedFile;
+        uploadedImageUrl = null;
         notifyListeners();
       }
     } catch (e) {
-      onMessage?.call('Photo select karne mein masla hua: $e');
+      onMessage?.call('Could not select photo: $e');
     }
   }
 
@@ -86,27 +91,42 @@ class ReportLostItemViewModel extends ChangeNotifier {
     isSubmitting = true;
     notifyListeners();
 
-    final data = <String, dynamic>{
-      'itemName': itemNameController.text.trim(),
-      'category': selectedCategory,
-      'color': selectedColor,
-      'brand': brandController.text.trim(),
-      'uniqueIdentifiers': identifiersController.text.trim(),
-      'lastSeenLocation': locationController.text.trim(),
-      'lastSeenDate': dateController.text.trim(),
-      'lastSeenTime': timeController.text.trim(),
-      'offerReward': offerReward,
-      'hasPhoto': selectedPhoto != null,
-      'photoName': selectedPhoto?.name,
-    };
-
     try {
+      String? imageUrl = uploadedImageUrl;
+      if (selectedPhoto != null && (imageUrl == null || imageUrl.isEmpty)) {
+        isUploadingImage = true;
+        notifyListeners();
+        imageUrl = await _cloudinaryService.uploadImage(
+          image: selectedPhoto!,
+          subFolder: 'lost_items',
+        );
+        uploadedImageUrl = imageUrl;
+        isUploadingImage = false;
+        notifyListeners();
+      }
+
+      final data = <String, dynamic>{
+        'itemName': itemNameController.text.trim(),
+        'category': selectedCategory,
+        'color': selectedColor,
+        'brand': brandController.text.trim(),
+        'uniqueIdentifiers': identifiersController.text.trim(),
+        'lastSeenLocation': locationController.text.trim(),
+        'lastSeenDate': dateController.text.trim(),
+        'lastSeenTime': timeController.text.trim(),
+        'offerReward': offerReward,
+        'hasPhoto': selectedPhoto != null,
+        'photoName': selectedPhoto?.name,
+        'imageUrl': imageUrl ?? '',
+      };
+
       await _reportsRepository.createReport(type: 'lost', data: data);
       onMessage?.call('Lost report saved.');
       onSuccess?.call();
     } catch (e) {
-      onMessage?.call('Report submit karte waqt masla aaya: $e');
+      onMessage?.call('Could not submit report: $e');
     } finally {
+      isUploadingImage = false;
       isSubmitting = false;
       notifyListeners();
     }

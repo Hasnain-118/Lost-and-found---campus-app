@@ -10,11 +10,11 @@ class ReportScanningViewModel extends ChangeNotifier {
 
   final CampusItem reportedItem = const CampusItem(
     id: 'L-1084',
-    title: 'Navy backpack',
+    title: 'Your lost item',
     subtitle: 'Report L-1084 · Library · 10:00 AM',
     status: 'Lost',
     category: 'Bags',
-    imageAsset: 'assets/images/bagpack.png',
+    imageAsset: 'assets/images/backpack.png',
   );
 
   final double progressValue = 0.65;

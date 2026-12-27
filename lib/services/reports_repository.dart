@@ -1,4 +1,4 @@
-import 'dart:async';
+﻿import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -13,6 +13,9 @@ import '../models/report_item.dart';
 abstract class ReportsRepository {
   /// Watches the signed-in user's reports from both collections.
   Stream<List<ReportItem>> watchReports();
+
+  /// Watches all reports (both collections) for dashboard/home stats.
+  Stream<List<ReportItem>> watchAllReports();
 
   /// Creates a lost or found report.
   ///
@@ -68,7 +71,7 @@ class FirestoreReportsRepository implements ReportsRepository {
   Stream<List<ReportItem>> watchReports() {
     if (!_firebaseReady) {
       // Keeps the screen usable in environments where Firebase has not been
-      // initialised (for example widget tests); the preview reports are shown.
+      // initialised (for example widget tests).
       return Stream<List<ReportItem>>.value(const <ReportItem>[]);
     }
 
@@ -77,6 +80,31 @@ class FirestoreReportsRepository implements ReportsRepository {
       return Stream<List<ReportItem>>.value(const <ReportItem>[]);
     }
 
+    return _watchCombined(
+      lostQuery: FirebaseFirestore.instance
+          .collection(_lostCollection)
+          .where('userId', isEqualTo: userId),
+      foundQuery: FirebaseFirestore.instance
+          .collection(_foundCollection)
+          .where('userId', isEqualTo: userId),
+    );
+  }
+
+  @override
+  Stream<List<ReportItem>> watchAllReports() {
+    if (!_firebaseReady) {
+      return Stream<List<ReportItem>>.value(const <ReportItem>[]);
+    }
+    return _watchCombined(
+      lostQuery: FirebaseFirestore.instance.collection(_lostCollection),
+      foundQuery: FirebaseFirestore.instance.collection(_foundCollection),
+    );
+  }
+
+  Stream<List<ReportItem>> _watchCombined({
+    required Query<Map<String, dynamic>> lostQuery,
+    required Query<Map<String, dynamic>> foundQuery,
+  }) {
     final controller = StreamController<List<ReportItem>>();
     StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? lostSubscription;
     StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? foundSubscription;
@@ -91,29 +119,25 @@ class FirestoreReportsRepository implements ReportsRepository {
       controller.add(combined);
     }
 
-    void listenTo(String collection, bool isFound) {
-      final subscription = FirebaseFirestore.instance
-          .collection(collection)
-          .where('userId', isEqualTo: userId)
-          .snapshots()
-          .listen(
-            (snapshot) {
-              final reports = snapshot.docs
-                  .map((doc) => ReportItem.fromFirestore(doc.id, doc.data()))
-                  .toList();
-              if (isFound) {
-                foundReports = reports;
-              } else {
-                lostReports = reports;
-              }
-              emit();
-            },
-            onError: (Object error, StackTrace stackTrace) {
-              if (!controller.isClosed) {
-                controller.addError(error, stackTrace);
-              }
-            },
-          );
+    void listenTo(Query<Map<String, dynamic>> query, bool isFound) {
+      final subscription = query.snapshots().listen(
+        (snapshot) {
+          final reports = snapshot.docs
+              .map((doc) => ReportItem.fromFirestore(doc.id, doc.data()))
+              .toList();
+          if (isFound) {
+            foundReports = reports;
+          } else {
+            lostReports = reports;
+          }
+          emit();
+        },
+        onError: (Object error, StackTrace stackTrace) {
+          if (!controller.isClosed) {
+            controller.addError(error, stackTrace);
+          }
+        },
+      );
 
       if (isFound) {
         foundSubscription = subscription;
@@ -123,8 +147,8 @@ class FirestoreReportsRepository implements ReportsRepository {
     }
 
     controller.onListen = () {
-      listenTo(_lostCollection, false);
-      listenTo(_foundCollection, true);
+      listenTo(lostQuery, false);
+      listenTo(foundQuery, true);
     };
     controller.onCancel = () async {
       await lostSubscription?.cancel();
@@ -173,6 +197,7 @@ class FirestoreReportsRepository implements ReportsRepository {
           'color': report.color,
           'brand': report.brand,
           'status': report.status.trim().toLowerCase(),
+          'imageUrl': report.imageUrl.trim(),
           'updatedAt': FieldValue.serverTimestamp(),
           if (report.isLost) ...{
             'uniqueIdentifiers': report.description,

@@ -1,9 +1,8 @@
-import 'dart:io';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../viewmodels/report_lost_item_view_model.dart';
 import '../../widgets/app_menu_button.dart';
+import '../../widgets/picked_image_preview.dart';
 
 class ReportLostItemScreen extends StatefulWidget {
   const ReportLostItemScreen({super.key});
@@ -108,19 +107,12 @@ class _ReportLostItemScreenState extends State<ReportLostItemScreen> {
                             ClipRRect(
                               borderRadius: BorderRadius.circular(12),
                               child: viewModel.selectedPhoto != null
-                                  ? (kIsWeb
-                                      ? Image.network(
-                                          viewModel.selectedPhoto!.path,
-                                          width: 50,
-                                          height: 50,
-                                          fit: BoxFit.cover,
-                                        )
-                                      : Image.file(
-                                          File(viewModel.selectedPhoto!.path),
-                                          width: 50,
-                                          height: 50,
-                                          fit: BoxFit.cover,
-                                        ))
+                                  ? PickedImagePreview(
+                                      file: viewModel.selectedPhoto!,
+                                      width: 50,
+                                      height: 50,
+                                      fit: BoxFit.cover,
+                                    )
                                   : Image.asset(
                                       'assets/images/backpack.png',
                                       width: 50,

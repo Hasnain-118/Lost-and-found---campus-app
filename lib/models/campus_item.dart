@@ -1,4 +1,4 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
+﻿import 'package:cloud_firestore/cloud_firestore.dart';
 
 /// A lost or found item displayed in campus feeds and browse screens.
 class CampusItem {
@@ -9,6 +9,8 @@ class CampusItem {
     required this.status,
     required this.category,
     required this.imageAsset,
+    this.imageUrl = '',
+    this.ownerId = '',
   });
 
   final String id;
@@ -17,6 +19,10 @@ class CampusItem {
   final String status;
   final String category;
   final String imageAsset;
+  final String imageUrl;
+  final String ownerId;
+
+  bool get hasNetworkImage => imageUrl.trim().isNotEmpty;
 
   static String imageForCategory(String category) {
     switch (category.trim().toLowerCase()) {
@@ -50,6 +56,8 @@ class CampusItem {
       status: 'Found',
       category: category,
       imageAsset: imageForCategory(category),
+      imageUrl: (data['imageUrl'] ?? '').toString().trim(),
+      ownerId: (data['userId'] ?? '').toString().trim(),
     );
   }
 
@@ -71,6 +79,8 @@ class CampusItem {
       status: 'Lost',
       category: category,
       imageAsset: imageForCategory(category),
+      imageUrl: (data['imageUrl'] ?? '').toString().trim(),
+      ownerId: (data['userId'] ?? '').toString().trim(),
     );
   }
 

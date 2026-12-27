@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 
 import '../models/report_item.dart';
 import '../services/reports_repository.dart';
@@ -162,6 +162,7 @@ class EditReportViewModel extends ChangeNotifier {
       handoverOption: report.handoverOption,
       createdAt: report.createdAt,
       imageAsset: ReportItem.imageForCategory(category),
+      imageUrl: report.imageUrl,
     );
 
     try {

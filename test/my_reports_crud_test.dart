@@ -1,4 +1,4 @@
-import 'dart:async';
+﻿import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -21,6 +21,12 @@ class FakeReportsRepository implements ReportsRepository {
 
   @override
   Stream<List<ReportItem>> watchReports() async* {
+    yield List<ReportItem>.unmodifiable(_reports);
+    yield* _updates.stream;
+  }
+
+  @override
+  Stream<List<ReportItem>> watchAllReports() async* {
     yield List<ReportItem>.unmodifiable(_reports);
     yield* _updates.stream;
   }
@@ -50,6 +56,7 @@ class FakeReportsRepository implements ReportsRepository {
         imageAsset: ReportItem.imageForCategory(
           (data['category'] ?? '').toString(),
         ),
+        imageUrl: (data['imageUrl'] ?? '').toString(),
       ),
     );
     _updates.add(List.unmodifiable(_reports));
@@ -270,17 +277,13 @@ void main() {
     expect(find.text('Navy backpack'), findsNothing);
   });
 
-  testWidgets('shows example reports only when no saved reports exist', (
-    tester,
-  ) async {
+  testWidgets('shows empty state when no reports exist', (tester) async {
     final repository = FakeReportsRepository([]);
     addTearDown(repository.dispose);
 
     await tester.pumpWidget(_app(repository));
     await tester.pumpAndSettle();
 
-    expect(find.text('Navy Herschel backpack'), findsOneWidget);
-    // Example rows cannot be edited or deleted.
-    expect(find.byKey(const ValueKey('report_menu_sample-1')), findsNothing);
+    expect(find.text('Nothing here yet'), findsOneWidget);
   });
 }

@@ -1,26 +1,49 @@
-import 'package:flutter/foundation.dart';
+﻿import 'package:flutter/material.dart';
 
 import '../models/campus_item.dart';
 
-/// ViewModel for the found-item report success screen.
-class ReportSuccessViewModel extends ChangeNotifier {
-  final String title = 'Thank you for being honest!';
-  final String subtitle =
-      'Your kindness matters. Your report is live,\nand we\'re looking for its owner.';
+/// ViewModel for the Report Success screen.
+class ReportSuccessViewModel {
+  static const String title = 'Thank you for being honest!';
+  static const String subtitle =
+      'Your report is live. We\'ll help connect it with the right person.';
 
-  final CampusItem reportedItem = const CampusItem(
-    id: 'F-2084',
-    title: 'Navy Herschel backpack',
-    subtitle: 'Found report · F-2084',
-    status: 'Found',
-    category: 'Bags',
-    imageAsset: 'assets/images/bagpack.png',
-  );
+  CampusItem reportedItem(Map<String, dynamic>? args) {
+    if (args != null) {
+      final name = (args['itemName'] ?? '').toString().trim();
+      final category = (args['category'] ?? '').toString().trim();
+      final imageUrl = (args['imageUrl'] ?? '').toString().trim();
+      if (name.isNotEmpty) {
+        return CampusItem(
+          id: (args['id'] ?? '').toString(),
+          title: name,
+          subtitle: (args['subtitle'] ?? 'Your report was submitted').toString(),
+          status: (args['status'] ?? 'Found').toString(),
+          category: category.isEmpty ? 'Others' : category,
+          imageAsset: CampusItem.imageForCategory(category.isEmpty ? 'Others' : category),
+          imageUrl: imageUrl,
+        );
+      }
+    }
+    return const CampusItem(
+      id: '',
+      title: 'Report submitted',
+      subtitle: 'Your report is now saved in Firestore',
+      status: 'Found',
+      category: 'Others',
+      imageAsset: 'assets/images/bag.png',
+    );
+  }
 
-  final String matchingTitle = 'Smart matching is on';
-  final String matchingSubtitle =
-      'We\'re comparing your report with lost items. We\'ll notify you when there\'s a possible match.';
+  static const String matchingTitle = 'Smart matching is on';
+  static const String matchingSubtitle =
+      'We\'ll compare your report with new reports in real time.';
 
-  void viewMatches(void Function() navigate) => navigate();
-  void goHome(void Function() navigate) => navigate();
+  void viewMatches(BuildContext context) {
+    Navigator.pushNamed(context, '/around-campus');
+  }
+
+  void goHome(BuildContext context) {
+    Navigator.pushNamedAndRemoveUntil(context, '/home', (route) => false);
+  }
 }

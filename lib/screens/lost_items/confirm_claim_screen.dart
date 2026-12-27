@@ -63,7 +63,7 @@ class _ConfirmClaimScreenState extends State<ConfirmClaimScreen> {
                       ClipRRect(
                         borderRadius: BorderRadius.circular(12),
                         child: Image.asset(
-                          'assets/images/bagpack.png',
+                          'assets/images/backpack.png',
                           width: 50,
                           height: 50,
                           fit: BoxFit.cover,
