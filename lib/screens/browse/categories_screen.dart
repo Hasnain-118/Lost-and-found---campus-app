@@ -1,22 +1,24 @@
 import 'package:flutter/material.dart';
 
+import '../../viewmodels/categories_view_model.dart';
 import '../../widgets/app_menu_button.dart';
 import '../../widgets/custom_bottom_nav.dart';
 
-class CategoriesScreen extends StatelessWidget {
+class CategoriesScreen extends StatefulWidget {
   const CategoriesScreen({super.key});
 
-  final List<Map<String, dynamic>> _categories = const [
-    {'name': 'Electronics', 'items': '24 items', 'icon': Icons.laptop_outlined},
-    {'name': 'Bags', 'items': '12 items', 'icon': Icons.backpack_outlined},
-    {'name': 'Wallets', 'items': '8 items', 'icon': Icons.account_balance_wallet_outlined},
-    {'name': 'Keys', 'items': '17 items', 'icon': Icons.vpn_key_outlined},
-    {'name': 'ID / Cards', 'items': '9 items', 'icon': Icons.badge_outlined},
-    {'name': 'Books', 'items': '14 items', 'icon': Icons.menu_book_outlined},
-    {'name': 'Clothing', 'items': '6 items', 'icon': Icons.checkroom_outlined},
-    {'name': 'Accessories', 'items': '11 items', 'icon': Icons.watch_outlined},
-    {'name': 'Others', 'items': '5 items', 'icon': Icons.category_outlined},
-  ];
+  @override
+  State<CategoriesScreen> createState() => _CategoriesScreenState();
+}
+
+class _CategoriesScreenState extends State<CategoriesScreen> {
+  late final CategoriesViewModel viewModel;
+
+  @override
+  void initState() {
+    super.initState();
+    viewModel = CategoriesViewModel();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -37,7 +39,11 @@ class CategoriesScreen extends StatelessWidget {
           children: const [
             Text(
               'Browse categories',
-              style: TextStyle(color: Color(0xFF182237), fontWeight: FontWeight.bold, fontSize: 20),
+              style: TextStyle(
+                color: Color(0xFF182237),
+                fontWeight: FontWeight.bold,
+                fontSize: 20,
+              ),
             ),
             Text(
               'Find a little of everything on campus',
@@ -57,11 +63,10 @@ class CategoriesScreen extends StatelessWidget {
               style: TextStyle(color: Colors.blueGrey, fontSize: 14),
             ),
             const SizedBox(height: 20),
-
             GridView.builder(
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
-              itemCount: _categories.length,
+              itemCount: viewModel.categories.length,
               gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
                 crossAxisCount: 3,
                 crossAxisSpacing: 12,
@@ -69,7 +74,7 @@ class CategoriesScreen extends StatelessWidget {
                 childAspectRatio: 0.80,
               ),
               itemBuilder: (context, index) {
-                final item = _categories[index];
+                final item = viewModel.categories[index];
                 return Container(
                   decoration: BoxDecoration(
                     color: Colors.white,
@@ -79,10 +84,10 @@ class CategoriesScreen extends StatelessWidget {
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Icon(item['icon'], size: 40, color: purple),
+                      Icon(item.icon, size: 40, color: purple),
                       const SizedBox(height: 10),
                       Text(
-                        item['name'],
+                        item.name,
                         style: const TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.bold,
@@ -91,7 +96,7 @@ class CategoriesScreen extends StatelessWidget {
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        item['items'],
+                        item.itemCountLabel,
                         style: const TextStyle(fontSize: 11, color: Colors.grey),
                       ),
                     ],
@@ -100,7 +105,6 @@ class CategoriesScreen extends StatelessWidget {
               },
             ),
             const SizedBox(height: 20),
-
             Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
@@ -108,21 +112,27 @@ class CategoriesScreen extends StatelessWidget {
                 borderRadius: BorderRadius.circular(16),
               ),
               child: Row(
-                children: const [
-                  Icon(Icons.auto_awesome, color: purple, size: 28),
-                  SizedBox(width: 12),
+                children: [
+                  const Icon(Icons.auto_awesome, color: purple, size: 28),
+                  const SizedBox(width: 12),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Not sure where it belongs?',
-                          style: TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF182237)),
+                          viewModel.tipTitle,
+                          style: const TextStyle(
+                            fontWeight: FontWeight.bold,
+                            color: Color(0xFF182237),
+                          ),
                         ),
-                        SizedBox(height: 2),
+                        const SizedBox(height: 2),
                         Text(
-                          'Try searching a color, brand, or campus location.',
-                          style: TextStyle(fontSize: 12, color: Colors.blueGrey),
+                          viewModel.tipSubtitle,
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: Colors.blueGrey,
+                          ),
                         ),
                       ],
                     ),
@@ -133,8 +143,6 @@ class CategoriesScreen extends StatelessWidget {
           ],
         ),
       ),
-
-      // Shared Bottom Navigation Bar (no active item on a secondary screen)
       bottomNavigationBar: const CustomBottomNav(currentIndex: null),
     );
   }

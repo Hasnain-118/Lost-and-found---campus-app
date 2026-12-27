@@ -142,6 +142,7 @@ class FirestoreReportsRepository implements ReportsRepository {
     final normalizedType = type.trim().toLowerCase() == 'found'
         ? 'found'
         : 'lost';
+    if (!_firebaseReady) return;
     final firestore = _firestore();
     final status =
         (data['status'] ?? (normalizedType == 'found' ? 'reported' : 'open'))
@@ -161,6 +162,7 @@ class FirestoreReportsRepository implements ReportsRepository {
 
   @override
   Future<void> updateReport(ReportItem report) async {
+    if (!_firebaseReady) return;
     final firestore = _firestore();
     await firestore
         .collection(_collectionForType(report.type))
@@ -191,6 +193,7 @@ class FirestoreReportsRepository implements ReportsRepository {
 
   @override
   Future<void> deleteReport(ReportItem report) async {
+    if (!_firebaseReady) return;
     final firestore = _firestore();
     await firestore
         .collection(_collectionForType(report.type))

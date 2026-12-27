@@ -1,14 +1,36 @@
 import 'package:flutter/material.dart';
 
+import '../../viewmodels/report_selection_view_model.dart';
 import '../../widgets/app_menu_button.dart';
 
-class ReportSelectionScreen extends StatelessWidget {
+class ReportSelectionScreen extends StatefulWidget {
   const ReportSelectionScreen({super.key});
+
+  @override
+  State<ReportSelectionScreen> createState() => _ReportSelectionScreenState();
+}
+
+class _ReportSelectionScreenState extends State<ReportSelectionScreen> {
+  late final ReportSelectionViewModel viewModel;
+
+  @override
+  void initState() {
+    super.initState();
+    viewModel = ReportSelectionViewModel();
+  }
+
+  @override
+  void dispose() {
+    viewModel.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     const purple = Color(0xFF5140EB);
     const background = Color(0xFFF8F9FD);
+    final lostOption = viewModel.options[0];
+    final foundOption = viewModel.options[1];
 
     return Scaffold(
       backgroundColor: background,
@@ -35,26 +57,22 @@ class ReportSelectionScreen extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
-                'How can we help?',
-                style: TextStyle(
+              Text(
+                viewModel.heading,
+                style: const TextStyle(
                   fontSize: 26,
                   fontWeight: FontWeight.bold,
                   color: Color(0xFF182237),
                 ),
               ),
               const SizedBox(height: 6),
-              const Text(
-                'Every report brings someone one step closer to their belongings.',
-                style: TextStyle(fontSize: 14, color: Colors.blueGrey),
+              Text(
+                viewModel.subtitle,
+                style: const TextStyle(fontSize: 14, color: Colors.blueGrey),
               ),
               const SizedBox(height: 24),
-
-              // Card 1: I Lost Something -> Opens /report-lost screen
               GestureDetector(
-                onTap: () {
-                  Navigator.pushNamed(context, '/report-lost');
-                },
+                onTap: () => Navigator.pushNamed(context, lostOption.route),
                 child: Container(
                   padding: const EdgeInsets.all(20),
                   decoration: BoxDecoration(
@@ -67,25 +85,33 @@ class ReportSelectionScreen extends StatelessWidget {
                       const CircleAvatar(
                         radius: 20,
                         backgroundColor: Color(0xFFFEF3C7),
-                        child: Icon(Icons.search, color: Color(0xFFD97706), size: 22),
+                        child: Icon(
+                          Icons.search,
+                          color: Color(0xFFD97706),
+                          size: 22,
+                        ),
                       ),
                       const SizedBox(height: 16),
-                      const Text(
-                        'I Lost Something',
-                        style: TextStyle(
+                      Text(
+                        lostOption.title,
+                        style: const TextStyle(
                           fontSize: 18,
                           fontWeight: FontWeight.bold,
                           color: Color(0xFF182237),
                         ),
                       ),
                       const SizedBox(height: 6),
-                      const Text(
-                        'Tell us what’s missing. We’ll look for a match across campus.',
-                        style: TextStyle(fontSize: 13, color: Colors.blueGrey, height: 1.4),
+                      Text(
+                        lostOption.description,
+                        style: const TextStyle(
+                          fontSize: 13,
+                          color: Colors.blueGrey,
+                          height: 1.4,
+                        ),
                       ),
                       const SizedBox(height: 16),
-                      Row(
-                        children: const [
+                      const Row(
+                        children: [
                           Text(
                             'Start a report',
                             style: TextStyle(
@@ -95,7 +121,11 @@ class ReportSelectionScreen extends StatelessWidget {
                             ),
                           ),
                           SizedBox(width: 6),
-                          Icon(Icons.arrow_forward, size: 16, color: Color(0xFFD97706)),
+                          Icon(
+                            Icons.arrow_forward,
+                            size: 16,
+                            color: Color(0xFFD97706),
+                          ),
                         ],
                       ),
                     ],
@@ -103,12 +133,8 @@ class ReportSelectionScreen extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 16),
-
-              // Card 2: I Found Something -> Opens /report-step1 screen
               GestureDetector(
-                onTap: () {
-                  Navigator.pushNamed(context, '/report-step1');
-                },
+                onTap: () => Navigator.pushNamed(context, foundOption.route),
                 child: Container(
                   padding: const EdgeInsets.all(20),
                   decoration: BoxDecoration(
@@ -121,25 +147,33 @@ class ReportSelectionScreen extends StatelessWidget {
                       const CircleAvatar(
                         radius: 20,
                         backgroundColor: Color(0xFFD1FAE5),
-                        child: Icon(Icons.volunteer_activism_outlined, color: Color(0xFF059669), size: 22),
+                        child: Icon(
+                          Icons.volunteer_activism_outlined,
+                          color: Color(0xFF059669),
+                          size: 22,
+                        ),
                       ),
                       const SizedBox(height: 16),
-                      const Text(
-                        'I Found Something',
-                        style: TextStyle(
+                      Text(
+                        foundOption.title,
+                        style: const TextStyle(
                           fontSize: 18,
                           fontWeight: FontWeight.bold,
                           color: Color(0xFF182237),
                         ),
                       ),
                       const SizedBox(height: 6),
-                      const Text(
-                        'Share a photo and a few details. Help it get back to its owner.',
-                        style: TextStyle(fontSize: 13, color: Colors.blueGrey, height: 1.4),
+                      Text(
+                        foundOption.description,
+                        style: const TextStyle(
+                          fontSize: 13,
+                          color: Colors.blueGrey,
+                          height: 1.4,
+                        ),
                       ),
                       const SizedBox(height: 16),
-                      Row(
-                        children: const [
+                      const Row(
+                        children: [
                           Text(
                             'Start a report',
                             style: TextStyle(
@@ -149,7 +183,11 @@ class ReportSelectionScreen extends StatelessWidget {
                             ),
                           ),
                           SizedBox(width: 6),
-                          Icon(Icons.arrow_forward, size: 16, color: Color(0xFF059669)),
+                          Icon(
+                            Icons.arrow_forward,
+                            size: 16,
+                            color: Color(0xFF059669),
+                          ),
                         ],
                       ),
                     ],
@@ -157,8 +195,6 @@ class ReportSelectionScreen extends StatelessWidget {
                 ),
               ),
               const Spacer(),
-
-              // Bottom Info Box
               Container(
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
@@ -166,13 +202,17 @@ class ReportSelectionScreen extends StatelessWidget {
                   borderRadius: BorderRadius.circular(16),
                 ),
                 child: Row(
-                  children: const [
-                    Icon(Icons.favorite_outline, color: purple, size: 22),
-                    SizedBox(width: 12),
+                  children: [
+                    const Icon(Icons.favorite_outline, color: purple, size: 22),
+                    const SizedBox(width: 12),
                     Expanded(
                       child: Text(
-                        'You’re in good company\n128 items returned by your campus this month.',
-                        style: TextStyle(fontSize: 12, color: Colors.blueGrey, height: 1.3),
+                        viewModel.campusMessage,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: Colors.blueGrey,
+                          height: 1.3,
+                        ),
                       ),
                     ),
                   ],

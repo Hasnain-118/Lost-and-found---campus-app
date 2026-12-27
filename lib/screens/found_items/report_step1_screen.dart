@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../../viewmodels/report_step1_view_model.dart';
 import '../../widgets/app_menu_button.dart';
 
 class ReportStep1Screen extends StatefulWidget {
@@ -13,56 +14,46 @@ class ReportStep1Screen extends StatefulWidget {
 }
 
 class _ReportStep1ScreenState extends State<ReportStep1Screen> {
-  final List<XFile> _selectedPhotos = [];
-  final ImagePicker _picker = ImagePicker();
+  late final ReportStep1ViewModel viewModel;
 
-  void _showMessage(String message) {
-    if (!mounted) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(content: Text(message)),
-      );
+  @override
+  void initState() {
+    super.initState();
+    viewModel = ReportStep1ViewModel(
+      onMessage: (message) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(SnackBar(content: Text(message)));
+      },
+    );
+    viewModel.addListener(_onViewModelChanged);
   }
 
-  Future<void> _pickImage(ImageSource source) async {
-    if (_selectedPhotos.length >= 4) {
-      _showMessage('Aap maximum 4 photos hi add kar sakte hain.');
-      return;
-    }
+  void _onViewModelChanged() {
+    if (mounted) setState(() {});
+  }
 
-    try {
-      final XFile? pickedFile = await _picker.pickImage(
-        source: source,
-        imageQuality: 80,
-      );
-
-      if (pickedFile != null && mounted) {
-        setState(() {
-          _selectedPhotos.add(pickedFile);
-        });
-      }
-    } catch (e) {
-      _showMessage('Photo select karne mein masla hua: $e');
-    }
+  @override
+  void dispose() {
+    viewModel.removeListener(_onViewModelChanged);
+    viewModel.dispose();
+    super.dispose();
   }
 
   void _continueToDetails() {
     Navigator.pushNamed(
       context,
       '/report-step2',
-      arguments: {
-        'photoCount': _selectedPhotos.length,
-        'photoNames': _selectedPhotos.map((file) => file.name).toList(),
-      },
+      arguments: viewModel.buildStepPayload(),
     );
   }
 
   Widget _buildPhotoSlot(int index) {
     const purple = Color(0xFF5140EB);
 
-    if (index < _selectedPhotos.length) {
-      final photo = _selectedPhotos[index];
+    if (index < viewModel.selectedPhotos.length) {
+      final photo = viewModel.selectedPhotos[index];
       return Stack(
         children: [
           Container(
@@ -83,11 +74,7 @@ class _ReportStep1ScreenState extends State<ReportStep1Screen> {
             top: 4,
             right: 4,
             child: GestureDetector(
-              onTap: () {
-                setState(() {
-                  _selectedPhotos.removeAt(index);
-                });
-              },
+              onTap: () => viewModel.removePhoto(index),
               child: Container(
                 padding: const EdgeInsets.all(4),
                 decoration: const BoxDecoration(
@@ -100,9 +87,9 @@ class _ReportStep1ScreenState extends State<ReportStep1Screen> {
           ),
         ],
       );
-    } else if (index == _selectedPhotos.length) {
+    } else if (index == viewModel.selectedPhotos.length) {
       return GestureDetector(
-        onTap: () => _pickImage(ImageSource.gallery),
+        onTap: () => viewModel.pickImage(ImageSource.gallery),
         child: Container(
           height: 120,
           decoration: BoxDecoration(
@@ -224,7 +211,6 @@ class _ReportStep1ScreenState extends State<ReportStep1Screen> {
                 ],
               ),
               const SizedBox(height: 20),
-
               const Text(
                 'Show what you found',
                 style: TextStyle(
@@ -239,7 +225,6 @@ class _ReportStep1ScreenState extends State<ReportStep1Screen> {
                 style: TextStyle(fontSize: 13, color: Colors.blueGrey),
               ),
               const SizedBox(height: 20),
-
               Row(
                 children: [
                   Expanded(child: _buildPhotoSlot(0)),
@@ -256,7 +241,6 @@ class _ReportStep1ScreenState extends State<ReportStep1Screen> {
                 ],
               ),
               const SizedBox(height: 16),
-
               Row(
                 children: [
                   Expanded(
@@ -268,7 +252,7 @@ class _ReportStep1ScreenState extends State<ReportStep1Screen> {
                         ),
                         side: const BorderSide(color: Color(0xFFE0E4EF)),
                       ),
-                      onPressed: () => _pickImage(ImageSource.camera),
+                      onPressed: () => viewModel.pickImage(ImageSource.camera),
                       icon: const Icon(
                         Icons.camera_alt_outlined,
                         color: purple,
@@ -290,7 +274,7 @@ class _ReportStep1ScreenState extends State<ReportStep1Screen> {
                         ),
                         side: const BorderSide(color: Color(0xFFE0E4EF)),
                       ),
-                      onPressed: () => _pickImage(ImageSource.gallery),
+                      onPressed: () => viewModel.pickImage(ImageSource.gallery),
                       icon: const Icon(
                         Icons.photo_library_outlined,
                         color: purple,
@@ -305,16 +289,15 @@ class _ReportStep1ScreenState extends State<ReportStep1Screen> {
                 ],
               ),
               const SizedBox(height: 16),
-
               Container(
                 padding:
-                const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                 decoration: BoxDecoration(
                   color: const Color(0xFFEFEDFF),
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: Text(
-                  '${_selectedPhotos.length} of 4 photos added',
+                  viewModel.photoCountLabel,
                   style: const TextStyle(
                     color: purple,
                     fontSize: 11,
@@ -323,7 +306,6 @@ class _ReportStep1ScreenState extends State<ReportStep1Screen> {
                 ),
               ),
               const SizedBox(height: 16),
-
               Container(
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
@@ -350,7 +332,7 @@ class _ReportStep1ScreenState extends State<ReportStep1Screen> {
                           Text(
                             'Use daylight, show the full item, and capture a distinctive feature.',
                             style:
-                            TextStyle(fontSize: 11, color: Colors.blueGrey),
+                                TextStyle(fontSize: 11, color: Colors.blueGrey),
                           ),
                         ],
                       ),
@@ -359,7 +341,6 @@ class _ReportStep1ScreenState extends State<ReportStep1Screen> {
                 ),
               ),
               const Spacer(),
-
               SizedBox(
                 width: double.infinity,
                 height: 50,

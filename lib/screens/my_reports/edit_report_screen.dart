@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../models/report_item.dart';
 import '../../services/reports_repository.dart';
+import '../../viewmodels/edit_report_view_model.dart';
 import '../../widgets/app_menu_button.dart';
 
 /// Edit form for an existing lost or found report.
@@ -19,178 +20,48 @@ class EditReportScreen extends StatefulWidget {
 }
 
 class _EditReportScreenState extends State<EditReportScreen> {
-  static const _baseCategories = <String>[
-    'Bags',
-    'Electronics',
-    'Keys',
-    'ID / Cards',
-    'Books',
-    'Clothing',
-    'Accessories',
-    'Others',
-  ];
-
-  static const _baseColors = <String>[
-    'Navy blue',
-    'Black',
-    'Red',
-    'White',
-    'Grey',
-    'Brown',
-    'Green',
-    'Other',
-  ];
-
-  final _formKey = GlobalKey<FormState>();
-
-  late final ReportsRepository _repository;
-  late final TextEditingController _itemNameController;
-  late final TextEditingController _brandController;
-  late final TextEditingController _descriptionController;
-  late final TextEditingController _locationController;
-  late final TextEditingController _dateController;
-  late final TextEditingController _timeController;
-  late final TextEditingController _secretDetailController;
-
-  late String _category;
-  late String _color;
-  late String _status;
-  late bool _offerReward;
-  bool _isSaving = false;
+  late final EditReportViewModel viewModel;
 
   @override
   void initState() {
     super.initState();
-    _repository = widget.repository ?? FirestoreReportsRepository();
-
-    final report = widget.report;
-    _itemNameController = TextEditingController(text: report.itemName);
-    _brandController = TextEditingController(text: report.brand);
-    _descriptionController = TextEditingController(text: report.description);
-    _locationController = TextEditingController(text: report.location);
-    _dateController = TextEditingController(text: report.date);
-    _timeController = TextEditingController(text: report.time);
-    _secretDetailController = TextEditingController(text: report.secretDetail);
-    _category = report.category.isEmpty ? 'Bags' : report.category;
-    _color = report.color.isEmpty ? 'Navy blue' : report.color;
-    _status = _normalisedStatus(report);
-    _offerReward = report.offerReward;
+    viewModel = EditReportViewModel(
+      report: widget.report,
+      repository: widget.repository,
+    );
+    viewModel.addListener(() {
+      if (mounted) {
+        setState(() {});
+      }
+    });
   }
 
   @override
   void dispose() {
-    _itemNameController.dispose();
-    _brandController.dispose();
-    _descriptionController.dispose();
-    _locationController.dispose();
-    _dateController.dispose();
-    _timeController.dispose();
-    _secretDetailController.dispose();
+    viewModel.dispose();
     super.dispose();
-  }
-
-  String _normalisedStatus(ReportItem report) {
-    final raw = report.status.trim().toLowerCase();
-    if (raw.isEmpty) return report.isLost ? 'open' : 'reported';
-    if (raw == 'searching') return 'open';
-    if (raw == 'handover planned') return 'handover planned';
-    return raw;
-  }
-
-  List<String> get _categoryOptions {
-    final values = List<String>.from(_baseCategories);
-    if (!values.contains(_category)) values.add(_category);
-    return values;
-  }
-
-  List<String> get _colorOptions {
-    final values = List<String>.from(_baseColors);
-    if (!values.contains(_color)) values.add(_color);
-    return values;
-  }
-
-  List<String> get _statusOptions {
-    final values = widget.report.isLost
-        ? <String>['open', 'returned']
-        : <String>['reported', 'handover planned', 'returned'];
-    if (!values.contains(_status)) values.add(_status);
-    return values;
-  }
-
-  String _statusLabel(String value) {
-    switch (value) {
-      case 'open':
-        return 'Searching';
-      case 'reported':
-        return 'Reported';
-      case 'handover planned':
-        return 'Handover planned';
-      case 'returned':
-        return 'Returned';
-      default:
-        if (value.isEmpty) return value;
-        return value[0].toUpperCase() + value.substring(1);
-    }
-  }
-
-  String? _requiredValidator(String? value) {
-    if (value == null || value.trim().isEmpty) {
-      return 'Required';
-    }
-    return null;
-  }
-
-  Future<void> _save() async {
-    FocusScope.of(context).unfocus();
-
-    if (_isSaving || !_formKey.currentState!.validate()) {
-      return;
-    }
-
-    setState(() {
-      _isSaving = true;
-    });
-
-    final updated = ReportItem(
-      id: widget.report.id,
-      type: widget.report.type,
-      itemName: _itemNameController.text.trim(),
-      category: _category,
-      color: _color,
-      brand: _brandController.text.trim(),
-      description: _descriptionController.text.trim(),
-      location: _locationController.text.trim(),
-      date: _dateController.text.trim(),
-      time: _timeController.text.trim(),
-      status: _status,
-      offerReward: _offerReward,
-      secretDetail: _secretDetailController.text.trim(),
-      handoverOption: widget.report.handoverOption,
-      createdAt: widget.report.createdAt,
-      imageAsset: ReportItem.imageForCategory(_category),
-    );
-
-    try {
-      await _repository.updateReport(updated);
-      if (!mounted) return;
-      Navigator.pop(context, true);
-    } catch (e) {
-      if (!mounted) return;
-      _showMessage('Could not update the report. Please try again.');
-    } finally {
-      if (mounted) {
-        setState(() {
-          _isSaving = false;
-        });
-      }
-    }
   }
 
   void _showMessage(String message) {
     if (!mounted) return;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
+      ..showSnackBar(
+        SnackBar(content: Text(message)),
+      );
+  }
+
+  Future<void> _save() async {
+    if (!viewModel.formKey.currentState!.validate()) {
+      return;
+    }
+
+    final saved = await viewModel.save();
+    if (saved) {
+      Navigator.pop(context, true);
+    } else {
+      _showMessage('Could not update the report. Please try again.');
+    }
   }
 
   @override
@@ -205,7 +76,7 @@ class _EditReportScreenState extends State<EditReportScreen> {
         elevation: 0,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back, color: Color(0xFF182237)),
-          onPressed: _isSaving ? null : () => Navigator.pop(context),
+          onPressed: viewModel.isSaving ? null : () => Navigator.pop(context),
         ),
         title: const Text(
           'Edit report',
@@ -221,7 +92,7 @@ class _EditReportScreenState extends State<EditReportScreen> {
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(20),
           child: Form(
-            key: _formKey,
+            key: viewModel.formKey,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -235,7 +106,7 @@ class _EditReportScreenState extends State<EditReportScreen> {
                   child: Row(
                     children: [
                       Icon(
-                        widget.report.isLost
+                        viewModel.report.isLost
                             ? Icons.search
                             : Icons.volunteer_activism_outlined,
                         color: purple,
@@ -244,7 +115,7 @@ class _EditReportScreenState extends State<EditReportScreen> {
                       const SizedBox(width: 10),
                       Expanded(
                         child: Text(
-                          widget.report.isLost
+                          viewModel.report.isLost
                               ? 'Editing a lost item report'
                               : 'Editing a found item report',
                           style: const TextStyle(
@@ -262,10 +133,10 @@ class _EditReportScreenState extends State<EditReportScreen> {
                 _buildLabel('Item name'),
                 TextFormField(
                   key: const ValueKey('edit_item_name'),
-                  controller: _itemNameController,
-                  enabled: !_isSaving,
+                  controller: viewModel.itemNameController,
+                  enabled: !viewModel.isSaving,
                   decoration: _inputStyle(),
-                  validator: _requiredValidator,
+                  validator: viewModel.requiredValidator,
                 ),
                 const SizedBox(height: 16),
 
@@ -277,9 +148,9 @@ class _EditReportScreenState extends State<EditReportScreen> {
                         children: [
                           _buildLabel('Category'),
                           DropdownButtonFormField<String>(
-                            initialValue: _category,
+                            initialValue: viewModel.category,
                             decoration: _inputStyle(),
-                            items: _categoryOptions
+                            items: viewModel.categoryOptions
                                 .map(
                                   (category) => DropdownMenuItem(
                                     value: category,
@@ -287,11 +158,11 @@ class _EditReportScreenState extends State<EditReportScreen> {
                                   ),
                                 )
                                 .toList(),
-                            onChanged: _isSaving
+                            onChanged: viewModel.isSaving
                                 ? null
                                 : (value) {
                                     if (value != null) {
-                                      setState(() => _category = value);
+                                      viewModel.setCategory(value);
                                     }
                                   },
                           ),
@@ -305,9 +176,9 @@ class _EditReportScreenState extends State<EditReportScreen> {
                         children: [
                           _buildLabel('Color'),
                           DropdownButtonFormField<String>(
-                            initialValue: _color,
+                            initialValue: viewModel.color,
                             decoration: _inputStyle(),
-                            items: _colorOptions
+                            items: viewModel.colorOptions
                                 .map(
                                   (color) => DropdownMenuItem(
                                     value: color,
@@ -315,11 +186,11 @@ class _EditReportScreenState extends State<EditReportScreen> {
                                   ),
                                 )
                                 .toList(),
-                            onChanged: _isSaving
+                            onChanged: viewModel.isSaving
                                 ? null
                                 : (value) {
                                     if (value != null) {
-                                      setState(() => _color = value);
+                                      viewModel.setColor(value);
                                     }
                                   },
                           ),
@@ -332,33 +203,33 @@ class _EditReportScreenState extends State<EditReportScreen> {
 
                 _buildLabel('Brand'),
                 TextFormField(
-                  controller: _brandController,
-                  enabled: !_isSaving,
+                  controller: viewModel.brandController,
+                  enabled: !viewModel.isSaving,
                   decoration: _inputStyle(),
                 ),
                 const SizedBox(height: 16),
 
                 _buildLabel(
-                  widget.report.isLost ? 'Unique identifiers' : 'Description',
+                  viewModel.report.isLost ? 'Unique identifiers' : 'Description',
                 ),
                 TextFormField(
                   key: const ValueKey('edit_description'),
-                  controller: _descriptionController,
-                  enabled: !_isSaving,
+                  controller: viewModel.descriptionController,
+                  enabled: !viewModel.isSaving,
                   maxLines: 3,
                   decoration: _inputStyle(),
                 ),
                 const SizedBox(height: 16),
 
                 _buildLabel(
-                  widget.report.isLost
+                  viewModel.report.isLost
                       ? 'Last-seen location'
                       : 'Location found',
                 ),
                 TextFormField(
                   key: const ValueKey('edit_location'),
-                  controller: _locationController,
-                  enabled: !_isSaving,
+                  controller: viewModel.locationController,
+                  enabled: !viewModel.isSaving,
                   decoration: _inputStyle().copyWith(
                     suffixIcon: const Icon(
                       Icons.location_on_outlined,
@@ -366,7 +237,7 @@ class _EditReportScreenState extends State<EditReportScreen> {
                       color: Colors.blueGrey,
                     ),
                   ),
-                  validator: _requiredValidator,
+                  validator: viewModel.requiredValidator,
                 ),
                 const SizedBox(height: 16),
 
@@ -377,13 +248,13 @@ class _EditReportScreenState extends State<EditReportScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           _buildLabel(
-                            widget.report.isLost
+                            viewModel.report.isLost
                                 ? 'Last-seen date'
                                 : 'Date found',
                           ),
                           TextFormField(
-                            controller: _dateController,
-                            enabled: !_isSaving,
+                            controller: viewModel.dateController,
+                            enabled: !viewModel.isSaving,
                             decoration: _inputStyle().copyWith(
                               suffixIcon: const Icon(
                                 Icons.calendar_today_outlined,
@@ -401,13 +272,13 @@ class _EditReportScreenState extends State<EditReportScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           _buildLabel(
-                            widget.report.isLost
+                            viewModel.report.isLost
                                 ? 'Last-seen time'
                                 : 'Time found',
                           ),
                           TextFormField(
-                            controller: _timeController,
-                            enabled: !_isSaving,
+                            controller: viewModel.timeController,
+                            enabled: !viewModel.isSaving,
                             decoration: _inputStyle().copyWith(
                               suffixIcon: const Icon(
                                 Icons.access_time,
@@ -425,27 +296,27 @@ class _EditReportScreenState extends State<EditReportScreen> {
 
                 _buildLabel('Status'),
                 DropdownButtonFormField<String>(
-                  initialValue: _status,
+                  initialValue: viewModel.status,
                   decoration: _inputStyle(),
-                  items: _statusOptions
+                  items: viewModel.statusOptions
                       .map(
                         (status) => DropdownMenuItem(
                           value: status,
-                          child: Text(_statusLabel(status)),
+                          child: Text(viewModel.statusLabel(status)),
                         ),
                       )
                       .toList(),
-                  onChanged: _isSaving
+                  onChanged: viewModel.isSaving
                       ? null
                       : (value) {
                           if (value != null) {
-                            setState(() => _status = value);
+                            viewModel.setStatus(value);
                           }
                         },
                 ),
                 const SizedBox(height: 16),
 
-                if (widget.report.isLost) ...[
+                if (viewModel.report.isLost) ...[
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
@@ -462,7 +333,7 @@ class _EditReportScreenState extends State<EditReportScreen> {
                           ),
                           SizedBox(height: 2),
                           Text(
-                            'Optional · shown on the report',
+                            'Optional — shown on the report',
                             style: TextStyle(
                               fontSize: 11,
                               color: Colors.blueGrey,
@@ -471,19 +342,19 @@ class _EditReportScreenState extends State<EditReportScreen> {
                         ],
                       ),
                       Switch(
-                        value: _offerReward,
+                        value: viewModel.offerReward,
                         activeThumbColor: purple,
-                        onChanged: _isSaving
+                        onChanged: viewModel.isSaving
                             ? null
-                            : (value) => setState(() => _offerReward = value),
+                            : (value) => viewModel.setOfferReward(value),
                       ),
                     ],
                   ),
                 ] else ...[
                   _buildLabel('Secret detail (only you can see this)'),
                   TextFormField(
-                    controller: _secretDetailController,
-                    enabled: !_isSaving,
+                    controller: viewModel.secretDetailController,
+                    enabled: !viewModel.isSaving,
                     decoration: _inputStyle().copyWith(
                       suffixIcon: const Icon(
                         Icons.lock_outline,
@@ -506,8 +377,8 @@ class _EditReportScreenState extends State<EditReportScreen> {
                         borderRadius: BorderRadius.circular(14),
                       ),
                     ),
-                    onPressed: _isSaving ? null : _save,
-                    child: _isSaving
+                    onPressed: viewModel.isSaving ? null : _save,
+                    child: viewModel.isSaving
                         ? const SizedBox(
                             width: 22,
                             height: 22,

@@ -1,14 +1,35 @@
 import 'package:flutter/material.dart';
 
+import '../../viewmodels/report_success_view_model.dart';
 import '../../widgets/app_menu_button.dart';
 
-class ReportSuccessScreen extends StatelessWidget {
+class ReportSuccessScreen extends StatefulWidget {
   const ReportSuccessScreen({super.key});
+
+  @override
+  State<ReportSuccessScreen> createState() => _ReportSuccessScreenState();
+}
+
+class _ReportSuccessScreenState extends State<ReportSuccessScreen> {
+  late final ReportSuccessViewModel viewModel;
+
+  @override
+  void initState() {
+    super.initState();
+    viewModel = ReportSuccessViewModel();
+  }
+
+  @override
+  void dispose() {
+    viewModel.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     const purple = Color(0xFF5140EB);
     const background = Color(0xFFF8F9FD);
+    final item = viewModel.reportedItem;
 
     return Scaffold(
       backgroundColor: background,
@@ -18,13 +39,10 @@ class ReportSuccessScreen extends StatelessWidget {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              // Menu Button (drawer access)
               const Row(
                 children: [AppMenuButton()],
               ),
               const Spacer(),
-
-              // Success Icon Circle
               Container(
                 width: 100,
                 height: 100,
@@ -45,24 +63,25 @@ class ReportSuccessScreen extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 28),
-
-              const Text(
-                'Thank you for being honest!',
-                style: TextStyle(
+              Text(
+                viewModel.title,
+                style: const TextStyle(
                   fontSize: 24,
                   fontWeight: FontWeight.bold,
                   color: Color(0xFF182237),
                 ),
               ),
               const SizedBox(height: 10),
-              const Text(
-                'Your kindness matters. Your report is live,\nand we\'re looking for its owner.',
+              Text(
+                viewModel.subtitle,
                 textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 14, color: Colors.blueGrey, height: 1.4),
+                style: const TextStyle(
+                  fontSize: 14,
+                  color: Colors.blueGrey,
+                  height: 1.4,
+                ),
               ),
               const SizedBox(height: 28),
-
-              // Reported Item Card with Image[cite: 7]
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
@@ -75,25 +94,56 @@ class ReportSuccessScreen extends StatelessWidget {
                     ClipRRect(
                       borderRadius: BorderRadius.circular(12),
                       child: Image.asset(
-                        'assets/images/bagpack.png',
+                        item.imageAsset,
                         width: 54,
                         height: 54,
                         fit: BoxFit.cover,
-                        errorBuilder: (context, error, stackTrace) => const Icon(Icons.backpack, size: 36, color: purple),
+                        errorBuilder: (context, error, stackTrace) =>
+                            const Icon(
+                          Icons.backpack,
+                          size: 36,
+                          color: purple,
+                        ),
                       ),
                     ),
                     const SizedBox(width: 12),
                     Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text('Navy Herschel backpack', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: Color(0xFF182237))),
+                        Text(
+                          item.title,
+                          style: const TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 14,
+                            color: Color(0xFF182237),
+                          ),
+                        ),
                         const SizedBox(height: 2),
-                        const Text('Found report · F-2084', style: TextStyle(fontSize: 12, color: Colors.blueGrey)),
+                        Text(
+                          item.subtitle,
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: Colors.blueGrey,
+                          ),
+                        ),
                         const SizedBox(height: 4),
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                          decoration: BoxDecoration(color: const Color(0xFFE8F8F0), borderRadius: BorderRadius.circular(6)),
-                          child: const Text('Found', style: TextStyle(fontSize: 10, color: Color(0xFF059669), fontWeight: FontWeight.bold)),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFE8F8F0),
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: const Text(
+                            'Found',
+                            style: TextStyle(
+                              fontSize: 10,
+                              color: Color(0xFF059669),
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
                         ),
                       ],
                     ),
@@ -101,8 +151,6 @@ class ReportSuccessScreen extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 16),
-
-              // Smart Matching Card[cite: 7]
               Container(
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
@@ -110,52 +158,76 @@ class ReportSuccessScreen extends StatelessWidget {
                   borderRadius: BorderRadius.circular(16),
                 ),
                 child: Row(
-                  children: const [
-                    Icon(Icons.track_changes, color: purple, size: 22),
-                    SizedBox(width: 12),
+                  children: [
+                    const Icon(Icons.track_changes, color: purple, size: 22),
+                    const SizedBox(width: 12),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('Smart matching is on', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Color(0xFF182237))),
-                          SizedBox(height: 2),
-                          Text('We\'re comparing your report with lost items. We\'ll notify you when there\'s a possible match.', style: TextStyle(fontSize: 11, color: Colors.blueGrey)),
+                          Text(
+                            viewModel.matchingTitle,
+                            style: const TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 13,
+                              color: Color(0xFF182237),
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            viewModel.matchingSubtitle,
+                            style: const TextStyle(
+                              fontSize: 11,
+                              color: Colors.blueGrey,
+                            ),
+                          ),
                         ],
                       ),
                     ),
                   ],
                 ),
               ),
-
               const Spacer(),
-
-              // View Matches Button[cite: 7]
               SizedBox(
                 width: double.infinity,
                 height: 50,
                 child: FilledButton.icon(
                   style: FilledButton.styleFrom(
                     backgroundColor: purple,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
                   ),
-                  onPressed: () {
-                    Navigator.pushNamed(context, '/around-campus');
-                  },
+                  onPressed: () => viewModel.viewMatches(
+                    () => Navigator.pushNamed(context, '/around-campus'),
+                  ),
                   icon: const Icon(Icons.auto_awesome, size: 18),
-                  label: const Text('View Matches', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+                  label: const Text(
+                    'View Matches',
+                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                  ),
                 ),
               ),
               const SizedBox(height: 12),
-
-              // Go Home Button[cite: 7]
               SizedBox(
                 width: double.infinity,
                 height: 50,
                 child: TextButton(
-                  onPressed: () {
-                    Navigator.pushNamedAndRemoveUntil(context, '/home', (route) => false);
-                  },
-                  child: const Text('Go Home', style: TextStyle(color: purple, fontWeight: FontWeight.bold, fontSize: 15)),
+                  onPressed: () => viewModel.goHome(
+                    () => Navigator.pushNamedAndRemoveUntil(
+                      context,
+                      '/home',
+                      (route) => false,
+                    ),
+                  ),
+                  child: const Text(
+                    'Go Home',
+                    style: TextStyle(
+                      color: purple,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 15,
+                    ),
+                  ),
                 ),
               ),
             ],

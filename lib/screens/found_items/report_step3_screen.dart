@@ -1,7 +1,6 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
+import '../../viewmodels/report_step3_view_model.dart';
 import '../../widgets/app_menu_button.dart';
 
 class ReportStep3Screen extends StatefulWidget {
@@ -12,100 +11,35 @@ class ReportStep3Screen extends StatefulWidget {
 }
 
 class _ReportStep3ScreenState extends State<ReportStep3Screen> {
-  static const List<String> _locations = [
-    'Central Library',
-    'Cafeteria',
-    'Block A',
-  ];
+  late final ReportStep3ViewModel viewModel;
 
-  String _selectedLocation = 'Central Library';
-  String _selectedHandover = 'I\'ll keep it';
-  bool _isSubmitting = false;
-
-  void _showMessage(String message) {
-    if (!mounted) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(content: Text(message)),
-      );
+  @override
+  void initState() {
+    super.initState();
+    viewModel = ReportStep3ViewModel(
+      onSuccess: () {
+        if (!mounted) return;
+        Navigator.pushNamed(context, '/report-success');
+      },
+      onMessage: (message) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(SnackBar(content: Text(message)));
+      },
+    );
+    viewModel.addListener(_onViewModelChanged);
   }
 
-  String _chipToLocation(String chip) {
-    if (chip == 'Library') return 'Central Library';
-    return chip;
+  void _onViewModelChanged() {
+    if (mounted) setState(() {});
   }
 
-  Future<void> _submitFoundItem(BuildContext context) async {
-    if (_isSubmitting) return;
-
-    setState(() {
-      _isSubmitting = true;
-    });
-
-    try {
-      final args = ModalRoute.of(context)?.settings.arguments;
-      final Map<String, dynamic> stepData = args is Map<String, dynamic>
-          ? Map<String, dynamic>.from(args)
-          : <String, dynamic>{};
-
-      final user = FirebaseAuth.instance.currentUser;
-
-      final String itemName =
-      (stepData['itemName'] ?? 'Navy Herschel backpack').toString().trim();
-      final String category =
-      (stepData['category'] ?? 'Bags').toString().trim();
-      final String color =
-      (stepData['color'] ?? 'Navy blue').toString().trim();
-      final String brand = (stepData['brand'] ?? 'Herschel').toString().trim();
-      final String description = (stepData['description'] ??
-          'Navy canvas backpack with tan straps. Found on the bench by the library entrance.')
-          .toString()
-          .trim();
-      final String dateFound =
-      (stepData['dateFound'] ?? '08 Oct 2026').toString().trim();
-      final String timeFound =
-      (stepData['timeFound'] ?? '10:20 AM').toString().trim();
-      final String secretDetail =
-      (stepData['secretDetail'] ?? '').toString().trim();
-      final int photoCount = (stepData['photoCount'] as int?) ?? 0;
-      final List<String> photoNames = (stepData['photoNames'] is List)
-          ? List<String>.from(stepData['photoNames'] as List)
-          : <String>[];
-
-      await FirebaseFirestore.instance.collection('found_items').add({
-        'type': 'found',
-        'status': 'reported',
-        'userId': user?.uid,
-        'userEmail': user?.email,
-        'itemName': itemName.isEmpty ? 'Navy Herschel backpack' : itemName,
-        'category': category,
-        'color': color,
-        'brand': brand,
-        'description': description,
-        'dateFound': dateFound,
-        'timeFound': timeFound,
-        'secretDetail': secretDetail,
-        'locationFound': _selectedLocation,
-        'handoverOption': _selectedHandover,
-        'photoCount': photoCount,
-        'photoNames': photoNames,
-        'createdAt': FieldValue.serverTimestamp(),
-      });
-
-      if (!mounted) return;
-      Navigator.pushNamed(context, '/report-success');
-    } on FirebaseException catch (e) {
-      _showMessage(e.message ?? 'Firestore mein found item save nahi ho saka.');
-    } catch (e) {
-      _showMessage('Found item submit karte waqt masla aaya: $e');
-    } finally {
-      if (mounted) {
-        setState(() {
-          _isSubmitting = false;
-        });
-      }
-    }
+  @override
+  void dispose() {
+    viewModel.removeListener(_onViewModelChanged);
+    viewModel.dispose();
+    super.dispose();
   }
 
   @override
@@ -118,17 +52,9 @@ class _ReportStep3ScreenState extends State<ReportStep3Screen> {
         ? args
         : <String, dynamic>{};
 
-    final String summaryTitle =
-    (stepData['itemName'] ?? 'Navy Herschel backpack').toString().trim().isEmpty
-        ? 'Navy Herschel backpack'
-        : (stepData['itemName'] ?? 'Navy Herschel backpack').toString().trim();
-
-    final String summaryDate =
-    (stepData['dateFound'] ?? '8 Oct').toString().trim();
-    final String summaryTime =
-    (stepData['timeFound'] ?? '10:20 AM').toString().trim();
-    final String summarySubtitle =
-        '$_selectedLocation · $summaryDate, $summaryTime';
+    final summaryTitle = viewModel.summaryTitle(stepData);
+    final summarySubtitle = viewModel.summarySubtitle(stepData);
+    final summaryImageAsset = viewModel.summaryImageAsset(stepData);
 
     return Scaffold(
       backgroundColor: background,
@@ -137,7 +63,7 @@ class _ReportStep3ScreenState extends State<ReportStep3Screen> {
         elevation: 0,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back, color: Color(0xFF182237)),
-          onPressed: _isSubmitting ? null : () => Navigator.pop(context),
+          onPressed: viewModel.isSubmitting ? null : () => Navigator.pop(context),
         ),
         title: const Text(
           'Location & handover',
@@ -155,7 +81,6 @@ class _ReportStep3ScreenState extends State<ReportStep3Screen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Step Progress
               const Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
@@ -208,8 +133,6 @@ class _ReportStep3ScreenState extends State<ReportStep3Screen> {
                 ],
               ),
               const SizedBox(height: 20),
-
-              // Map Graphic Container
               Container(
                 height: 140,
                 width: double.infinity,
@@ -269,7 +192,7 @@ class _ReportStep3ScreenState extends State<ReportStep3Screen> {
                             ),
                             const SizedBox(width: 4),
                             Text(
-                              _selectedLocation,
+                              viewModel.selectedLocation,
                               style: const TextStyle(
                                 fontWeight: FontWeight.bold,
                                 fontSize: 12,
@@ -284,7 +207,6 @@ class _ReportStep3ScreenState extends State<ReportStep3Screen> {
                 ),
               ),
               const SizedBox(height: 20),
-
               const Text(
                 'Where did you find it?',
                 style: TextStyle(
@@ -295,12 +217,12 @@ class _ReportStep3ScreenState extends State<ReportStep3Screen> {
               ),
               const SizedBox(height: 8),
               DropdownButtonFormField<String>(
-                initialValue: _selectedLocation,
+                initialValue: viewModel.selectedLocation,
                 decoration: InputDecoration(
                   filled: true,
                   fillColor: Colors.white,
                   contentPadding:
-                  const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
                     borderSide: const BorderSide(color: Color(0xFFE0E4EF)),
@@ -310,32 +232,29 @@ class _ReportStep3ScreenState extends State<ReportStep3Screen> {
                     borderSide: const BorderSide(color: Color(0xFFE0E4EF)),
                   ),
                 ),
-                items: _locations
+                items: ReportStep3ViewModel.locations
                     .map(
                       (loc) => DropdownMenuItem(
-                    value: loc,
-                    child: Text(loc),
-                  ),
-                )
+                        value: loc,
+                        child: Text(loc),
+                      ),
+                    )
                     .toList(),
-                onChanged: _isSubmitting
+                onChanged: viewModel.isSubmitting
                     ? null
                     : (v) {
-                  if (v != null) {
-                    setState(() => _selectedLocation = v);
-                  }
-                },
+                        if (v != null) viewModel.selectLocation(v);
+                      },
               ),
               const SizedBox(height: 10),
-
               Row(
-                children: ['Library', 'Cafeteria', 'Block A'].map((chip) {
-                  final mapped = _chipToLocation(chip);
-                  final isActive = _selectedLocation == mapped;
+                children: ReportStep3ViewModel.locationChips.map((chip) {
+                  final mapped = viewModel.chipToLocation(chip);
+                  final isActive = viewModel.selectedLocation == mapped;
                   return GestureDetector(
-                    onTap: _isSubmitting
+                    onTap: viewModel.isSubmitting
                         ? null
-                        : () => setState(() => _selectedLocation = mapped),
+                        : () => viewModel.selectLocation(mapped),
                     child: Container(
                       margin: const EdgeInsets.only(right: 8),
                       padding: const EdgeInsets.symmetric(
@@ -361,7 +280,6 @@ class _ReportStep3ScreenState extends State<ReportStep3Screen> {
                 }).toList(),
               ),
               const SizedBox(height: 20),
-
               const Text(
                 'Who will keep it safe?',
                 style: TextStyle(
@@ -371,31 +289,37 @@ class _ReportStep3ScreenState extends State<ReportStep3Screen> {
                 ),
               ),
               const SizedBox(height: 10),
-
-              // Option 1
               GestureDetector(
-                onTap: _isSubmitting
+                onTap: viewModel.isSubmitting
                     ? null
-                    : () => setState(() => _selectedHandover = 'I\'ll keep it'),
+                    : () => viewModel.selectHandover(
+                        ReportStep3ViewModel.handoverOptions[0],
+                      ),
                 child: Container(
                   padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(
                     color: Colors.white,
                     borderRadius: BorderRadius.circular(14),
                     border: Border.all(
-                      color: _selectedHandover == 'I\'ll keep it'
+                      color: viewModel.selectedHandover ==
+                              ReportStep3ViewModel.handoverOptions[0]
                           ? purple
                           : const Color(0xFFE0E4EF),
-                      width: _selectedHandover == 'I\'ll keep it' ? 2 : 1,
+                      width: viewModel.selectedHandover ==
+                              ReportStep3ViewModel.handoverOptions[0]
+                          ? 2
+                          : 1,
                     ),
                   ),
                   child: Row(
                     children: [
                       Icon(
-                        _selectedHandover == 'I\'ll keep it'
+                        viewModel.selectedHandover ==
+                                ReportStep3ViewModel.handoverOptions[0]
                             ? Icons.check_circle
                             : Icons.radio_button_unchecked,
-                        color: _selectedHandover == 'I\'ll keep it'
+                        color: viewModel.selectedHandover ==
+                                ReportStep3ViewModel.handoverOptions[0]
                             ? purple
                             : Colors.grey,
                       ),
@@ -414,7 +338,7 @@ class _ReportStep3ScreenState extends State<ReportStep3Screen> {
                           Text(
                             'Meet the verified owner on campus.',
                             style:
-                            TextStyle(fontSize: 12, color: Colors.blueGrey),
+                                TextStyle(fontSize: 12, color: Colors.blueGrey),
                           ),
                         ],
                       ),
@@ -423,24 +347,24 @@ class _ReportStep3ScreenState extends State<ReportStep3Screen> {
                 ),
               ),
               const SizedBox(height: 10),
-
-              // Option 2
               GestureDetector(
-                onTap: _isSubmitting
+                onTap: viewModel.isSubmitting
                     ? null
-                    : () => setState(
-                      () => _selectedHandover = 'Handed to Security Office',
-                ),
+                    : () => viewModel.selectHandover(
+                        ReportStep3ViewModel.handoverOptions[1],
+                      ),
                 child: Container(
                   padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(
                     color: Colors.white,
                     borderRadius: BorderRadius.circular(14),
                     border: Border.all(
-                      color: _selectedHandover == 'Handed to Security Office'
+                      color: viewModel.selectedHandover ==
+                              ReportStep3ViewModel.handoverOptions[1]
                           ? purple
                           : const Color(0xFFE0E4EF),
-                      width: _selectedHandover == 'Handed to Security Office'
+                      width: viewModel.selectedHandover ==
+                              ReportStep3ViewModel.handoverOptions[1]
                           ? 2
                           : 1,
                     ),
@@ -448,10 +372,12 @@ class _ReportStep3ScreenState extends State<ReportStep3Screen> {
                   child: Row(
                     children: [
                       Icon(
-                        _selectedHandover == 'Handed to Security Office'
+                        viewModel.selectedHandover ==
+                                ReportStep3ViewModel.handoverOptions[1]
                             ? Icons.check_circle
                             : Icons.radio_button_unchecked,
-                        color: _selectedHandover == 'Handed to Security Office'
+                        color: viewModel.selectedHandover ==
+                                ReportStep3ViewModel.handoverOptions[1]
                             ? purple
                             : Colors.grey,
                       ),
@@ -468,7 +394,6 @@ class _ReportStep3ScreenState extends State<ReportStep3Screen> {
                 ),
               ),
               const SizedBox(height: 20),
-
               const Text(
                 'Review summary',
                 style: TextStyle(
@@ -478,8 +403,6 @@ class _ReportStep3ScreenState extends State<ReportStep3Screen> {
                 ),
               ),
               const SizedBox(height: 10),
-
-              // Summary Card with Image
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
@@ -492,12 +415,12 @@ class _ReportStep3ScreenState extends State<ReportStep3Screen> {
                     ClipRRect(
                       borderRadius: BorderRadius.circular(12),
                       child: Image.asset(
-                        'assets/images/backpack.png',
+                        summaryImageAsset,
                         width: 60,
                         height: 60,
                         fit: BoxFit.cover,
                         errorBuilder: (context, error, stackTrace) =>
-                        const Icon(
+                            const Icon(
                           Icons.backpack,
                           size: 40,
                           color: purple,
@@ -556,8 +479,6 @@ class _ReportStep3ScreenState extends State<ReportStep3Screen> {
                 style: TextStyle(fontSize: 11, color: Colors.blueGrey),
               ),
               const SizedBox(height: 24),
-
-              // Submit Button
               SizedBox(
                 width: double.infinity,
                 height: 50,
@@ -568,17 +489,18 @@ class _ReportStep3ScreenState extends State<ReportStep3Screen> {
                       borderRadius: BorderRadius.circular(14),
                     ),
                   ),
-                  onPressed:
-                  _isSubmitting ? null : () => _submitFoundItem(context),
-                  icon: _isSubmitting
+                  onPressed: viewModel.isSubmitting
+                      ? null
+                      : () => viewModel.submitFoundItem(stepData),
+                  icon: viewModel.isSubmitting
                       ? const SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: Colors.white,
-                    ),
-                  )
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Colors.white,
+                          ),
+                        )
                       : const Icon(Icons.check, size: 18),
                   label: const Text(
                     'Submit found item',
