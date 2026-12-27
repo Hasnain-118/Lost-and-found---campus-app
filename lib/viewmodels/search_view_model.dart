@@ -1,65 +1,72 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 
-/// ViewModel for the Search screen and its filter bottom sheet.
-///
-/// Holds the query, recent searches and all filter selections so both the
-/// screen and the modal sheet read/write the same state.
+import '../models/report_item.dart';
+import '../services/reports_repository.dart';
+
+/// ViewModel for the Search screen.
 class SearchViewModel extends ChangeNotifier {
-  SearchViewModel()
-      : searchController = TextEditingController(text: 'Navy backpack');
+  SearchViewModel({ReportsRepository? reportsRepository})
+      : _reportsRepository = reportsRepository ?? FirestoreReportsRepository();
 
-  final TextEditingController searchController;
-  final List<String> recentSearches = ['Navy backpack', 'Keys near Block A'];
+  final ReportsRepository _reportsRepository;
 
-  String selectedCategory = 'Bags';
-  String selectedLocation = 'Library';
-  String selectedStatus = 'Found';
-  int selectedColorIndex = 0;
+  final TextEditingController searchController = TextEditingController();
 
-  static const List<String> categoryOptions = ['Bags', 'Electronics', 'All'];
-  static const List<String> locationOptions = ['Library', 'Cafeteria', 'Block A'];
-  static const List<String> statusOptions = ['Found', 'Lost', 'Returned'];
+  String selectedCategory = 'All';
+  String selectedStatus = 'All';
 
-  static final List<Color> colorOptions = [
-    const Color(0xFF2541B2),
-    const Color(0xFF0F172A),
-    Colors.white,
-    const Color(0xFFD4B28C),
-    const Color(0xFF10B981),
+  static const List<String> categoryOptions = [
+    'All',
+    'Bags',
+    'Electronics',
+    'Keys',
+    'ID / Cards',
+    'Books',
+    'Clothing',
+    'Accessories',
+    'Others',
   ];
+  static const List<String> statusOptions = ['All', 'Lost', 'Found', 'Returned'];
 
-  String get resultButtonLabel => 'Show 12 results';
+  Stream<List<ReportItem>> get reportsStream => _reportsRepository.watchAllReports();
 
-  void setCategory(String category) {
-    selectedCategory = category;
+  void setCategory(String value) {
+    selectedCategory = value;
     notifyListeners();
   }
 
-  void setLocation(String location) {
-    selectedLocation = location;
+  void setStatus(String value) {
+    selectedStatus = value;
     notifyListeners();
   }
 
-  void setStatus(String status) {
-    selectedStatus = status;
-    notifyListeners();
-  }
-
-  void setColorIndex(int index) {
-    selectedColorIndex = index;
+  void setQuery(String _) {
     notifyListeners();
   }
 
   void resetFilters() {
-    selectedCategory = 'Bags';
-    selectedStatus = 'Found';
-    selectedColorIndex = 0;
+    selectedCategory = 'All';
+    selectedStatus = 'All';
+    searchController.clear();
     notifyListeners();
   }
 
-  void removeRecentSearch(String term) {
-    recentSearches.remove(term);
-    notifyListeners();
+  List<ReportItem> filtered(List<ReportItem> all) {
+    final q = searchController.text.trim().toLowerCase();
+    return all.where((r) {
+      final matchesQuery = q.isEmpty ||
+          r.itemName.toLowerCase().contains(q) ||
+          r.location.toLowerCase().contains(q) ||
+          r.category.toLowerCase().contains(q) ||
+          r.description.toLowerCase().contains(q) ||
+          r.brand.toLowerCase().contains(q);
+      final matchesCategory = selectedCategory == 'All' || r.category.toLowerCase() == selectedCategory.toLowerCase();
+      final matchesStatus = selectedStatus == 'All' ||
+          (selectedStatus == 'Lost' && r.isLost && !r.isReturned) ||
+          (selectedStatus == 'Found' && !r.isLost && !r.isReturned) ||
+          (selectedStatus == 'Returned' && r.isReturned);
+      return matchesQuery && matchesCategory && matchesStatus;
+    }).toList();
   }
 
   @override

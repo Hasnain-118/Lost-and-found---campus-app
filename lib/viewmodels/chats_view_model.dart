@@ -15,7 +15,7 @@ class ChatsViewModel extends ChangeNotifier {
 
   static const List<ChatConversation> conversations = [
     ChatConversation(
-      name: 'Junaid Sarwar',
+      name: 'Campus Member',
       initials: 'JK',
       item: 'iphone 14 pro max',
       message: 'I can meet you at the Library Desk.',

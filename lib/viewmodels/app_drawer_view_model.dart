@@ -1,4 +1,6 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
+
+import '../services/auth_repository.dart';
 
 /// A destination row in [AppDrawer].
 class AppDrawerDestination {
@@ -24,13 +26,12 @@ class AppDrawerDestination {
 
 /// ViewModel for the central navigation drawer.
 class AppDrawerViewModel extends ChangeNotifier {
-  AppDrawerViewModel({required this.currentTab});
+  AppDrawerViewModel({required this.currentTab, AuthRepository? authRepository})
+      : _authRepository = authRepository ?? FirebaseAuthRepository();
 
+  final AuthRepository _authRepository;
   int currentTab;
 
-  static const String profileName = 'Junaid Sarwar';
-  static const String profileSubtitle =
-      'Software engineering · Fa24-BSE-067';
   static const String footer = 'Lost & Found · Campus';
 
   static const List<AppDrawerDestination> destinations = [
@@ -75,6 +76,10 @@ class AppDrawerViewModel extends ChangeNotifier {
       isDestructive: true,
     ),
   ];
+
+  Stream<Map<String, dynamic>?> get profileStream => _authRepository.watchCurrentUserProfile();
+
+  Future<void> signOut() => _authRepository.signOut();
 
   bool isSelected(AppDrawerDestination destination) =>
       destination.tabIndex != null && destination.tabIndex == currentTab;

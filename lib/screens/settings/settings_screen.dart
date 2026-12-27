@@ -1,7 +1,8 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 
 import '../../viewmodels/settings_view_model.dart';
 import '../../widgets/app_menu_button.dart';
+import '../../widgets/user_profile_avatar.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -53,6 +54,41 @@ class _SettingsScreenState extends State<SettingsScreen> {
           padding: const EdgeInsets.all(20),
           child: Column(
             children: [
+              StreamBuilder<Map<String, dynamic>?>(
+                stream: viewModel.profileStream,
+                builder: (context, snapshot) {
+                  final data = snapshot.data ?? const <String, dynamic>{};
+                  final name = (data['fullName'] ?? 'Campus member').toString().trim();
+                  final email = (data['email'] ?? viewModel.email ?? '').toString().trim();
+                  return Container(
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(18),
+                      border: Border.all(color: const Color(0xFFE0E4EF)),
+                    ),
+                    child: Row(
+                      children: [
+                        const UserProfileAvatar(size: 52, borderColor: Color(0xFFE0E4EF)),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(name.isEmpty ? 'Campus member' : name,
+                                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Color(0xFF182237))),
+                              const SizedBox(height: 2),
+                              Text(email.isEmpty ? 'No email available' : email,
+                                  style: const TextStyle(fontSize: 12, color: Colors.blueGrey)),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                },
+              ),
+              const SizedBox(height: 20),
               Container(
                 decoration: BoxDecoration(
                   color: Colors.white,
@@ -65,6 +101,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       ListTile(
                         leading: Icon(option.$1),
                         title: Text(option.$2),
+                        subtitle: option.$2 == 'Profile'
+                            ? const Text('Profile photo and details are managed from your profile screen.')
+                            : null,
+                        onTap: option.$2 == 'Profile'
+                            ? () => Navigator.pushNamed(context, '/home')
+                            : null,
                       ),
                   ],
                 ),
@@ -77,10 +119,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   leading: const Icon(Icons.logout, color: Colors.red),
                   title: const Text(
                     'Log out',
-                    style: TextStyle(
-                      color: Colors.red,
-                      fontWeight: FontWeight.bold,
-                    ),
+                    style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold),
                   ),
                   onTap: _logout,
                 ),

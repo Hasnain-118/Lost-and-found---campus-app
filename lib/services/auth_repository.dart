@@ -1,4 +1,4 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
+﻿import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 
@@ -8,6 +8,10 @@ abstract class AuthRepository {
   String? get currentUserId;
   String? get currentUserEmail;
   String get greetingName;
+
+  Stream<Map<String, dynamic>?> watchCurrentUserProfile();
+
+  Future<void> updateProfileImage(String imageUrl);
 
   Future<void> signIn({
     required String email,
@@ -66,7 +70,41 @@ class FirebaseAuthRepository implements AuthRepository {
     if (email.contains('@')) {
       return email.split('@').first;
     }
-    return 'Junaid';
+    return 'there';
+  }
+
+  @override
+  Stream<Map<String, dynamic>?> watchCurrentUserProfile() {
+    if (!_firebaseReady) {
+      return Stream<Map<String, dynamic>?>.value(null);
+    }
+    final uid = currentUserId;
+    if (uid == null) {
+      return Stream<Map<String, dynamic>?>.value(null);
+    }
+    return FirebaseFirestore.instance.collection('users').doc(uid).snapshots().map(
+      (doc) {
+        final data = doc.data();
+        if (data == null) return null;
+        return Map<String, dynamic>.from(data);
+      },
+    );
+  }
+
+  @override
+  Future<void> updateProfileImage(String imageUrl) async {
+    if (!_firebaseReady) return;
+    final uid = currentUserId;
+    if (uid == null) {
+      throw StateError('No signed-in user.');
+    }
+    await FirebaseFirestore.instance.collection('users').doc(uid).set(
+      {
+        'profileImageUrl': imageUrl,
+        'updatedAt': FieldValue.serverTimestamp(),
+      },
+      SetOptions(merge: true),
+    );
   }
 
   @override
@@ -109,8 +147,9 @@ class FirebaseAuthRepository implements AuthRepository {
       'campusId': campusId,
       'department': department ?? '',
       'phone': phone,
+      'profileImageUrl': '',
       'createdAt': FieldValue.serverTimestamp(),
-    });
+    }, SetOptions(merge: true));
   }
 
   @override

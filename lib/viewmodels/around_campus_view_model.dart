@@ -1,39 +1,23 @@
-import 'package:flutter/foundation.dart';
+﻿import '../models/campus_item.dart';
+import '../services/campus_feed_repository.dart';
 
-import '../models/campus_item.dart';
+/// ViewModel for the Around Campus screen.
+class AroundCampusViewModel {
+  AroundCampusViewModel({CampusFeedRepository? feedRepository})
+      : _feedRepository = feedRepository ?? FirestoreCampusFeedRepository();
 
-/// ViewModel for the Around Campus browse screen.
-class AroundCampusViewModel extends ChangeNotifier {
-  int selectedFilterIndex = 0;
+  final CampusFeedRepository _feedRepository;
 
-  static const List<String> filters = [
-    'Found · 48',
-    'Lost · 32',
-    'Newest first',
-  ];
+  static const List<String> filters = ['All', 'Found', 'Lost'];
 
-  static const List<CampusItem> items = [
-    CampusItem(
-      id: 'around-backpack',
-      title: 'Navy Herschel backpack',
-      subtitle: 'Central Library · Today, 10:20 AM',
-      status: 'Found',
-      category: 'Bags',
-      imageAsset: 'assets/images/backpack.png',
-    ),
-    CampusItem(
-      id: 'around-bottle',
-      title: 'Sage insulated bottle',
-      subtitle: 'Sports Complex · Today, 9:45 AM',
-      status: 'Found',
-      category: 'Others',
-      imageAsset: 'assets/images/bottle.png',
-    ),
-  ];
-
-  void selectFilter(int index) {
-    if (index < 0 || index >= filters.length) return;
-    selectedFilterIndex = index;
-    notifyListeners();
+  Stream<List<CampusItem>> watchItems(String filter) {
+    switch (filter) {
+      case 'Found':
+        return _feedRepository.watchRecentFoundItems(limit: 50);
+      case 'Lost':
+        return _feedRepository.watchRecentLostItems(limit: 50);
+      default:
+        return _feedRepository.watchAllRecentItems(limit: 50);
+    }
   }
 }

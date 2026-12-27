@@ -55,6 +55,7 @@ class _ReportStep3ScreenState extends State<ReportStep3Screen> {
     final summaryTitle = viewModel.summaryTitle(stepData);
     final summarySubtitle = viewModel.summarySubtitle(stepData);
     final summaryImageAsset = viewModel.summaryImageAsset(stepData);
+    final summaryImageUrl = viewModel.summaryImageUrl(stepData);
 
     return Scaffold(
       backgroundColor: background,
@@ -414,18 +415,35 @@ class _ReportStep3ScreenState extends State<ReportStep3Screen> {
                   children: [
                     ClipRRect(
                       borderRadius: BorderRadius.circular(12),
-                      child: Image.asset(
-                        summaryImageAsset,
-                        width: 60,
-                        height: 60,
-                        fit: BoxFit.cover,
-                        errorBuilder: (context, error, stackTrace) =>
-                            const Icon(
-                          Icons.backpack,
-                          size: 40,
-                          color: purple,
-                        ),
-                      ),
+                      child: summaryImageUrl.isNotEmpty
+                          ? Image.network(
+                              summaryImageUrl,
+                              width: 60,
+                              height: 60,
+                              fit: BoxFit.cover,
+                              errorBuilder: (context, error, stackTrace) => Image.asset(
+                                summaryImageAsset,
+                                width: 60,
+                                height: 60,
+                                fit: BoxFit.cover,
+                                errorBuilder: (context, error, stackTrace) => const Icon(
+                                  Icons.inventory_2_outlined,
+                                  size: 40,
+                                  color: purple,
+                                ),
+                              ),
+                            )
+                          : Image.asset(
+                              summaryImageAsset,
+                              width: 60,
+                              height: 60,
+                              fit: BoxFit.cover,
+                              errorBuilder: (context, error, stackTrace) => const Icon(
+                                Icons.inventory_2_outlined,
+                                size: 40,
+                                color: purple,
+                              ),
+                            ),
                     ),
                     const SizedBox(width: 12),
                     Expanded(

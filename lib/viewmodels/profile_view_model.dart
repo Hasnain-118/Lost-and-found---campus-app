@@ -1,61 +1,71 @@
-import 'package:flutter/foundation.dart';
+﻿import 'package:flutter/foundation.dart';
+import 'package:image_picker/image_picker.dart';
 
-import '../models/profile_summary.dart';
+import '../models/report_item.dart';
+import '../services/auth_repository.dart';
+import '../services/cloudinary_service.dart';
+import '../services/reports_repository.dart';
 
 /// ViewModel for the Profile screen.
 class ProfileViewModel extends ChangeNotifier {
-  static const ProfileSummary summary = ProfileSummary(
-    fullName: 'Junaid Sarwar',
-    departmentAndId: 'Software engineering · Fa24-BSE-067',
-    verificationLabel: 'Verified campus member',
-    itemsReturned: '4',
-    reports: '7',
-    trustScore: '98%',
-    filterChips: ['My Lost · 2', 'My Found · 3', 'Returned · 4'],
-    selectedFilterIndex: 2,
-    recentReports: [
-      ProfileReport(
-        title: 'Navy Herschel backpack',
-        subtitle: 'Library Desk · Today, 2:35 PM',
-        status: 'Returned',
-        imageAsset: 'assets/images/bag.png',
-      ),
-      ProfileReport(
-        title: 'University ID card',
-        subtitle: 'Security Office · 6 Oct',
-        status: 'Returned',
-        imageAsset: 'assets/images/wallet.png',
-      ),
-      ProfileReport(
-        title: 'Sage insulated bottle',
-        subtitle: 'Sports Complex · 2 Oct',
-        status: 'Returned',
-        imageAsset: 'assets/images/bottle.png',
-      ),
-    ],
-  );
+  ProfileViewModel({
+    AuthRepository? authRepository,
+    ReportsRepository? reportsRepository,
+    CloudinaryService? cloudinaryService,
+  })  : _authRepository = authRepository ?? FirebaseAuthRepository(),
+        _reportsRepository = reportsRepository ?? FirestoreReportsRepository(),
+        _cloudinaryService = cloudinaryService ?? CloudinaryService();
 
-  int _selectedFilterIndex = summary.selectedFilterIndex;
+  final AuthRepository _authRepository;
+  final ReportsRepository _reportsRepository;
+  final CloudinaryService _cloudinaryService;
+
+  bool isUploadingPhoto = false;
+  int _selectedFilterIndex = 0;
   int get selectedFilterIndex => _selectedFilterIndex;
 
-  static const String footerMessage =
-      'A little care, a closer campus. Thanks for being part of it.';
-
-  ProfileSummary get profile => ProfileSummary(
-        fullName: summary.fullName,
-        departmentAndId: summary.departmentAndId,
-        verificationLabel: summary.verificationLabel,
-        itemsReturned: summary.itemsReturned,
-        reports: summary.reports,
-        trustScore: summary.trustScore,
-        filterChips: summary.filterChips,
-        selectedFilterIndex: _selectedFilterIndex,
-        recentReports: summary.recentReports,
-      );
+  Stream<Map<String, dynamic>?> get profileStream => _authRepository.watchCurrentUserProfile();
+  Stream<List<ReportItem>> get reportsStream => _reportsRepository.watchReports();
 
   void selectFilter(int index) {
-    if (index < 0 || index >= summary.filterChips.length) return;
+    if (index < 0 || index > 2) return;
     _selectedFilterIndex = index;
     notifyListeners();
+  }
+
+  List<ReportItem> filteredReports(List<ReportItem> all) {
+    switch (_selectedFilterIndex) {
+      case 0:
+        return all.where((r) => r.isLost && !r.isReturned).toList();
+      case 1:
+        return all.where((r) => !r.isLost && !r.isReturned).toList();
+      default:
+        return all.where((r) => r.isReturned).toList();
+    }
+  }
+
+  int countLost(List<ReportItem> all) => all.where((r) => r.isLost && !r.isReturned).length;
+  int countFound(List<ReportItem> all) => all.where((r) => !r.isLost && !r.isReturned).length;
+  int countReturned(List<ReportItem> all) => all.where((r) => r.isReturned).length;
+
+  String get greetingName => _authRepository.greetingName;
+  String? get email => _authRepository.currentUserEmail;
+
+  Future<String?> pickAndUploadProfileImage() async {
+    if (isUploadingPhoto) return null;
+    isUploadingPhoto = true;
+    notifyListeners();
+    try {
+      final url = await _cloudinaryService.pickAndUpload(
+        subFolder: 'profile_pictures',
+        source: ImageSource.gallery,
+      );
+      if (url == null) return null;
+      await _authRepository.updateProfileImage(url);
+      return url;
+    } finally {
+      isUploadingPhoto = false;
+      notifyListeners();
+    }
   }
 }

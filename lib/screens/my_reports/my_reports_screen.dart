@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 
 import '../../models/report_item.dart';
 import '../../services/reports_repository.dart';
@@ -127,15 +127,13 @@ class _MyReportsScreenState extends State<MyReportsScreen> {
         child: StreamBuilder<List<ReportItem>>(
           stream: viewModel.reportsStream,
           builder: (context, snapshot) {
-            final liveReports = snapshot.data ?? const <ReportItem>[];
-            final combinedReports =
-                viewModel.previewReports(liveReports);
+            final allReports = snapshot.data ?? const <ReportItem>[];
 
-            final lostCount = viewModel.countLost(combinedReports);
-            final foundCount = viewModel.countFound(combinedReports);
-            final returnedCount = viewModel.countReturned(combinedReports);
+            final lostCount = viewModel.countLost(allReports);
+            final foundCount = viewModel.countFound(allReports);
+            final returnedCount = viewModel.countReturned(allReports);
 
-            final reports = viewModel.applyFilter(combinedReports);
+            final reports = viewModel.applyFilter(allReports);
 
             return SingleChildScrollView(
               padding: const EdgeInsets.all(20),
@@ -172,11 +170,17 @@ class _MyReportsScreenState extends State<MyReportsScreen> {
                   ),
                   const SizedBox(height: 16),
 
+                  if (snapshot.connectionState == ConnectionState.waiting)
+                    const Padding(
+                      padding: EdgeInsets.only(bottom: 12),
+                      child: LinearProgressIndicator(minHeight: 2),
+                    ),
+
                   if (snapshot.hasError)
                     Padding(
                       padding: const EdgeInsets.only(bottom: 12),
                       child: Text(
-                        'Live updates unavailable right now; showing saved list.',
+                        'Live updates unavailable right now. Please check your connection.',
                         style: TextStyle(
                           fontSize: 12,
                           color: Colors.orange.shade800,
@@ -261,7 +265,6 @@ class _MyReportsScreenState extends State<MyReportsScreen> {
   Widget _buildReportCard(ReportItem report) {
     const purple = Color(0xFF5140EB);
     final isReturned = report.isReturned;
-    final canManage = !report.isSample;
 
     return Container(
       key: ValueKey('my_report_${report.id}'),
@@ -276,23 +279,10 @@ class _MyReportsScreenState extends State<MyReportsScreen> {
         children: [
           ClipRRect(
             borderRadius: BorderRadius.circular(10),
-            child: Image.asset(
-              report.imageAsset,
+            child: SizedBox(
               width: 48,
               height: 48,
-              fit: BoxFit.cover,
-              errorBuilder: (context, error, stackTrace) {
-                return Container(
-                  width: 48,
-                  height: 48,
-                  color: const Color(0xFFEFEDFF),
-                  child: const Icon(
-                    Icons.inventory_2_outlined,
-                    color: purple,
-                    size: 22,
-                  ),
-                );
-              },
+              child: _buildReportImage(report),
             ),
           ),
           const SizedBox(width: 12),
@@ -364,53 +354,93 @@ class _MyReportsScreenState extends State<MyReportsScreen> {
               ],
             ),
           ),
-          if (canManage)
-            PopupMenuButton<String>(
-              key: ValueKey('report_menu_${report.id}'),
-              tooltip: 'Manage report',
-              icon: const Icon(
-                Icons.more_vert,
-                size: 20,
-                color: Colors.blueGrey,
-              ),
-              onSelected: (value) {
-                if (value == 'edit') {
-                  _editReport(report);
-                } else if (value == 'delete') {
-                  _deleteReport(report);
-                }
-              },
-              itemBuilder: (context) => const [
-                PopupMenuItem<String>(
-                  value: 'edit',
-                  child: Row(
-                    children: [
-                      Icon(Icons.edit_outlined, size: 18),
-                      SizedBox(width: 8),
-                      Text('Edit'),
-                    ],
-                  ),
-                ),
-                PopupMenuItem<String>(
-                  value: 'delete',
-                  child: Row(
-                    children: [
-                      Icon(
-                        Icons.delete_outline,
-                        size: 18,
-                        color: Color(0xFFDC2626),
-                      ),
-                      SizedBox(width: 8),
-                      Text(
-                        'Delete',
-                        style: TextStyle(color: Color(0xFFDC2626)),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
+          PopupMenuButton<String>(
+            key: ValueKey('report_menu_${report.id}'),
+            tooltip: 'Manage report',
+            icon: const Icon(
+              Icons.more_vert,
+              size: 20,
+              color: Colors.blueGrey,
             ),
+            onSelected: (value) {
+              if (value == 'edit') {
+                _editReport(report);
+              } else if (value == 'delete') {
+                _deleteReport(report);
+              }
+            },
+            itemBuilder: (context) => const [
+              PopupMenuItem<String>(
+                value: 'edit',
+                child: Row(
+                  children: [
+                    Icon(Icons.edit_outlined, size: 18),
+                    SizedBox(width: 8),
+                    Text('Edit'),
+                  ],
+                ),
+              ),
+              PopupMenuItem<String>(
+                value: 'delete',
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.delete_outline,
+                      size: 18,
+                      color: Color(0xFFDC2626),
+                    ),
+                    SizedBox(width: 8),
+                    Text(
+                      'Delete',
+                      style: TextStyle(color: Color(0xFFDC2626)),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildReportImage(ReportItem report) {
+    const purple = Color(0xFF5140EB);
+    if (report.hasNetworkImage) {
+      return Image.network(
+        report.imageUrl,
+        width: 48,
+        height: 48,
+        fit: BoxFit.cover,
+        errorBuilder: (context, error, stackTrace) {
+          return Image.asset(
+            report.imageAsset,
+            width: 48,
+            height: 48,
+            fit: BoxFit.cover,
+            errorBuilder: (context, error, stackTrace) => _imageFallback(purple),
+          );
+        },
+      );
+    }
+    return Image.asset(
+      report.imageAsset,
+      width: 48,
+      height: 48,
+      fit: BoxFit.cover,
+      errorBuilder: (context, error, stackTrace) => _imageFallback(purple),
+    );
+  }
+
+  Widget _imageFallback(Color purple) {
+    return Container(
+      width: 48,
+      height: 48,
+      color: const Color(0xFFEFEDFF),
+      child: Icon(
+        Icons.inventory_2_outlined,
+        color: purple,
+        size: 22,
       ),
     );
   }

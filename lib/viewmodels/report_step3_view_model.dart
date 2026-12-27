@@ -1,4 +1,4 @@
-import 'package:flutter/foundation.dart';
+﻿import 'package:flutter/foundation.dart';
 
 import '../models/campus_item.dart';
 import '../services/reports_repository.dart';
@@ -51,26 +51,32 @@ class ReportStep3ViewModel extends ChangeNotifier {
   }
 
   String summaryTitle(Map<String, dynamic> stepData) {
-    final name = (stepData['itemName'] ?? 'Navy Herschel backpack')
-        .toString()
-        .trim();
-    return name.isEmpty ? 'Navy Herschel backpack' : name;
+    final name = (stepData['itemName'] ?? '').toString().trim();
+    return name.isEmpty ? 'Found item' : name;
   }
 
   String summaryDate(Map<String, dynamic> stepData) =>
-      (stepData['dateFound'] ?? '8 Oct').toString().trim();
+      (stepData['dateFound'] ?? '').toString().trim();
 
   String summaryTime(Map<String, dynamic> stepData) =>
-      (stepData['timeFound'] ?? '10:20 AM').toString().trim();
+      (stepData['timeFound'] ?? '').toString().trim();
 
-  String summarySubtitle(Map<String, dynamic> stepData) =>
-      '$selectedLocation · ${summaryDate(stepData)}, ${summaryTime(stepData)}';
+  String summarySubtitle(Map<String, dynamic> stepData) {
+    final parts = <String>[
+      selectedLocation,
+      if (summaryDate(stepData).isNotEmpty) summaryDate(stepData),
+      if (summaryTime(stepData).isNotEmpty) summaryTime(stepData),
+    ];
+    return parts.join(' · ');
+  }
 
   String summaryImageAsset(Map<String, dynamic> stepData) {
-    final category = (stepData['category'] ?? 'Bags').toString().trim();
-    return category == 'Bags'
-        ? 'assets/images/backpack.png'
-        : CampusItem.imageForCategory(category);
+    final category = (stepData['category'] ?? 'Others').toString().trim();
+    return CampusItem.imageForCategory(category);
+  }
+
+  String summaryImageUrl(Map<String, dynamic> stepData) {
+    return (stepData['imageUrl'] ?? '').toString().trim();
   }
 
   Future<void> submitFoundItem(Map<String, dynamic> stepData) async {
@@ -82,15 +88,12 @@ class ReportStep3ViewModel extends ChangeNotifier {
     final itemName = summaryTitle(stepData);
     final data = <String, dynamic>{
       'itemName': itemName,
-      'category': (stepData['category'] ?? 'Bags').toString().trim(),
-      'color': (stepData['color'] ?? 'Navy blue').toString().trim(),
-      'brand': (stepData['brand'] ?? 'Herschel').toString().trim(),
-      'description': (stepData['description'] ??
-              'Navy canvas backpack with tan straps. Found on the bench by the library entrance.')
-          .toString()
-          .trim(),
-      'dateFound': (stepData['dateFound'] ?? '08 Oct 2026').toString().trim(),
-      'timeFound': (stepData['timeFound'] ?? '10:20 AM').toString().trim(),
+      'category': (stepData['category'] ?? '').toString().trim(),
+      'color': (stepData['color'] ?? '').toString().trim(),
+      'brand': (stepData['brand'] ?? '').toString().trim(),
+      'description': (stepData['description'] ?? '').toString().trim(),
+      'dateFound': (stepData['dateFound'] ?? '').toString().trim(),
+      'timeFound': (stepData['timeFound'] ?? '').toString().trim(),
       'secretDetail': (stepData['secretDetail'] ?? '').toString().trim(),
       'locationFound': selectedLocation,
       'handoverOption': selectedHandover,
@@ -98,13 +101,17 @@ class ReportStep3ViewModel extends ChangeNotifier {
       'photoNames': (stepData['photoNames'] is List)
           ? List<String>.from(stepData['photoNames'] as List)
           : <String>[],
+      'imageUrl': (stepData['imageUrl'] ?? '').toString().trim(),
+      'imageUrls': (stepData['imageUrls'] is List)
+          ? List<String>.from((stepData['imageUrls'] as List).map((e) => e.toString()))
+          : <String>[],
     };
 
     try {
       await _reportsRepository.createReport(type: 'found', data: data);
       onSuccess?.call();
     } catch (e) {
-      onMessage?.call('Found item submit karte waqt masla aaya: $e');
+      onMessage?.call('Could not submit found item: $e');
     } finally {
       isSubmitting = false;
       notifyListeners();
