@@ -431,7 +431,7 @@ void main() {
     expect(find.descendant(of: find.byType(MyReportsScreen), matching: find.text('Navy Herschel backpack')), findsOneWidget);
 
     // Filter chips switch the visible reports.
-    await tester.tap(find.descendant(of: find.byType(MyReportsScreen), matching: find.text('My Found · 3')));
+    await tester.tap(find.descendant(of: find.byType(MyReportsScreen), matching: find.text('My Found · 5')));
     await tester.pumpAndSettle();
     expect(find.descendant(of: find.byType(MyReportsScreen), matching: find.text('Silver laptop')), findsOneWidget);
     expect(find.descendant(of: find.byType(MyReportsScreen), matching: find.text('Navy Herschel backpack')), findsNothing);
