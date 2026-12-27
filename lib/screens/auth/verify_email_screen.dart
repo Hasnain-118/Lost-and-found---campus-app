@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../../viewmodels/verify_email_view_model.dart';
+
 class VerifyEmailScreen extends StatefulWidget {
   final String email;
 
@@ -11,19 +13,18 @@ class VerifyEmailScreen extends StatefulWidget {
 }
 
 class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
-  final formKey = GlobalKey<FormState>();
+  late final VerifyEmailViewModel viewModel;
 
-  void message(String text) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(text)));
-  }
-
-  void verify() {
-    if (formKey.currentState!.validate()) {
-      FocusScope.of(context).unfocus();
-      message('Code entered. Verification is not connected yet.');
-    }
+  @override
+  void initState() {
+    super.initState();
+    viewModel = VerifyEmailViewModel(
+      onMessage: (text) {
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(SnackBar(content: Text(text)));
+      },
+    );
   }
 
   @override
@@ -42,7 +43,7 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
           child: SizedBox(
             width: 390,
             child: Form(
-              key: formKey,
+              key: viewModel.formKey,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -118,9 +119,7 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
                   const SizedBox(height: 12),
 
                   TextButton(
-                    onPressed: () {
-                      message('Resending is not connected yet.');
-                    },
+                    onPressed: viewModel.resendCode,
                     child: const Text(
                       'Resend code',
                       style: TextStyle(color: purple),
@@ -148,7 +147,9 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
                   SizedBox(
                     height: 52,
                     child: FilledButton(
-                      onPressed: verify,
+                      onPressed: () {
+                        viewModel.verify();
+                      },
                       style: FilledButton.styleFrom(
                         backgroundColor: purple,
                         foregroundColor: Colors.white,

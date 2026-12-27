@@ -1,10 +1,15 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
-import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
+
+import '../../models/campus_item.dart';
 import '../../navigation/main_shell.dart';
+import '../../viewmodels/home_view_model.dart';
 import '../../widgets/app_menu_button.dart';
 
+/// Home screen.
+///
+/// Renders greeting, action cards, category chips and live found/lost feeds
+/// supplied by [HomeViewModel]. All data mapping and Firebase access live in
+/// the ViewModel.
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
 
@@ -13,75 +18,30 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  int _selectedCategoryIndex = 0;
+  late final HomeViewModel viewModel;
 
-  final _categories = const [
-    'All items',
-    'Bags',
-    'Electronics',
-    'Keys',
-  ];
-
-  bool get _firebaseReady => Firebase.apps.isNotEmpty;
-
-  String _greetingName() {
-    if (!_firebaseReady) return 'Junaid';
-    final user = FirebaseAuth.instance.currentUser;
-    final displayName = user?.displayName?.trim() ?? '';
-    if (displayName.isNotEmpty) {
-      return displayName.split(' ').first;
-    }
-    final email = user?.email?.trim() ?? '';
-    if (email.contains('@')) {
-      return email.split('@').first;
-    }
-    return 'Junaid';
+  @override
+  void initState() {
+    super.initState();
+    viewModel = HomeViewModel();
+    viewModel.addListener(_onViewModelChanged);
   }
 
-  String _imageForCategory(String category) {
-    switch (category.toLowerCase()) {
-      case 'bags':
-        return 'assets/images/backpack.png';
-      case 'electronics':
-        return 'assets/images/phone.png';
-      case 'keys':
-        return 'assets/images/wallet.png';
-      default:
-        return 'assets/images/backpack.png';
-    }
+  void _onViewModelChanged() {
+    if (mounted) setState(() {});
   }
 
-  List _mapFoundDocs(QuerySnapshot? snapshot) {
-    if (snapshot == null) return [];
-    final mapped = [];
-    for (final doc in snapshot.docs) {
-      final raw = doc.data();
-      final data = raw != null
-          ? Map<String, dynamic>.from(raw as Map)
-          : <String, dynamic>{};
-      final itemName = (data['itemName'] ?? 'Found item').toString().trim();
-      final location = (data['locationFound'] ?? 'Campus').toString().trim();
-      final timeFound = (data['timeFound'] ?? '').toString().trim();
-      final category = (data['category'] ?? 'All items').toString().trim();
-      final subtitle =
-      timeFound.isNotEmpty ? '$location · $timeFound' : location;
-
-      mapped.add({
-        'title': itemName.isEmpty ? 'Found item' : itemName,
-        'subtitle': subtitle,
-        'status': 'Found',
-        'category': category,
-        'imageAsset': _imageForCategory(category),
-      });
-    }
-    return mapped;
+  @override
+  void dispose() {
+    viewModel.removeListener(_onViewModelChanged);
+    viewModel.dispose();
+    super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     const purple = Color(0xFF5140EB);
     const background = Color(0xFFF8F9FD);
-    final selectedCategory = _categories[_selectedCategoryIndex];
 
     return Scaffold(
       backgroundColor: background,
@@ -91,7 +51,6 @@ class _HomeScreenState extends State<HomeScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Top Header with Menu, Greeting and Working Notifications Button
               Row(
                 children: [
                   Container(
@@ -108,7 +67,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Hi, ${_greetingName()} 👋',
+                          'Hi, ${viewModel.greetingName} 👋',
                           style: const TextStyle(
                             fontSize: 24,
                             fontWeight: FontWeight.bold,
@@ -144,7 +103,6 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
               const SizedBox(height: 20),
 
-              // Search Bar -> Opens the Search Tab
               TextField(
                 readOnly: true,
                 onTap: () => MainShell.goToTab(context, 1),
@@ -175,7 +133,6 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
               const SizedBox(height: 20),
 
-              // Quick Action Cards -> Directly Opens Report Selection Screen
               Row(
                 children: [
                   Expanded(
@@ -247,16 +204,15 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
               const SizedBox(height: 20),
 
-              // Categories Chips -> 'All items' opens Categories Screen
               SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
                 child: Row(
-                  children: List.generate(_categories.length, (index) {
-                    final isSelected = _selectedCategoryIndex == index;
+                  children: List.generate(HomeViewModel.categories.length, (index) {
+                    final isSelected = viewModel.selectedCategoryIndex == index;
                     return Padding(
                       padding: const EdgeInsets.only(right: 8),
                       child: ChoiceChip(
-                        label: Text(_categories[index]),
+                        label: Text(HomeViewModel.categories[index]),
                         selected: isSelected,
                         selectedColor: const Color(0xFFEFEDFF),
                         backgroundColor: Colors.transparent,
@@ -264,13 +220,11 @@ class _HomeScreenState extends State<HomeScreen> {
                         labelStyle: TextStyle(
                           color: isSelected ? purple : Colors.blueGrey,
                           fontWeight:
-                          isSelected ? FontWeight.bold : FontWeight.normal,
+                              isSelected ? FontWeight.bold : FontWeight.normal,
                           fontSize: 13,
                         ),
                         onSelected: (bool selected) {
-                          setState(() {
-                            _selectedCategoryIndex = index;
-                          });
+                          viewModel.selectCategory(index);
                           if (index == 0) {
                             Navigator.pushNamed(context, '/categories');
                           }
@@ -282,7 +236,6 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
               const SizedBox(height: 20),
 
-              // Section Header -> Around campus button
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
@@ -309,62 +262,23 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
               const SizedBox(height: 12),
 
-              // Live Firestore Found Items + Default Cards
-              StreamBuilder(
-                stream: _firebaseReady
-                    ? FirebaseFirestore.instance
-                        .collection('found_items')
-                        .orderBy('createdAt', descending: true)
-                        .limit(4)
-                        .snapshots()
-                    : null,
+              StreamBuilder<List<CampusItem>>(
+                stream: viewModel.foundItemsStream,
                 builder: (context, snapshot) {
-                  final defaultCards = [
-                    {
-                      'title': 'iPhone 14',
-                      'subtitle': 'Cafeteria · 10m',
-                      'status': 'Found',
-                      'category': 'Electronics',
-                      'imageAsset': 'assets/images/phone.png',
-                    },
-                    {
-                      'title': 'Leather wallet',
-                      'subtitle': 'Block A · 35m',
-                      'status': 'Found',
-                      'category': 'Keys',
-                      'imageAsset': 'assets/images/wallet.png',
-                    },
-                  ];
-
-                  final combinedCards = [
-                    ..._mapFoundDocs(snapshot.data),
-                    ...defaultCards,
-                  ];
-
-                  final filteredCards = _selectedCategoryIndex == 0
-                      ? combinedCards
-                      : combinedCards
-                      .where(
-                        (item) =>
-                    item['category'].toString().toLowerCase() ==
-                        selectedCategory.toLowerCase(),
-                  )
-                      .toList();
-
-                  final displayCards =
-                  filteredCards.isEmpty ? combinedCards : filteredCards;
-                  final firstPair = displayCards.take(2).toList();
+                  final cards = viewModel.visibleFoundCards(
+                    snapshot.data ?? const <CampusItem>[],
+                  );
 
                   return Row(
                     children: [
-                      for (int i = 0; i < firstPair.length; i++) ...[
+                      for (int i = 0; i < cards.length; i++) ...[
                         if (i > 0) const SizedBox(width: 12),
                         Expanded(
                           child: _buildItemCard(
-                            title: firstPair[i]['title'].toString(),
-                            subtitle: firstPair[i]['subtitle'].toString(),
-                            status: firstPair[i]['status'].toString(),
-                            imageAsset: firstPair[i]['imageAsset'].toString(),
+                            title: cards[i].title,
+                            subtitle: cards[i].subtitle,
+                            status: cards[i].status,
+                            imageAsset: cards[i].imageAsset,
                           ),
                         ),
                       ],
@@ -374,7 +288,6 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
               const SizedBox(height: 24),
 
-              // Section Header: Possible Matches for You
               const Text(
                 'Possible Matches for You',
                 style: TextStyle(
@@ -385,39 +298,12 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
               const SizedBox(height: 12),
 
-              // Live Firestore Lost Items + Match Card Item
-              StreamBuilder(
-                stream: _firebaseReady
-                    ? FirebaseFirestore.instance
-                        .collection('lost_items')
-                        .orderBy('createdAt', descending: true)
-                        .limit(1)
-                        .snapshots()
-                    : null,
+              StreamBuilder<List<CampusItem>>(
+                stream: viewModel.lostItemsStream,
                 builder: (context, snapshot) {
-                  String matchTitle = 'Navy Herschel backpack';
-                  String matchSubtitle = 'Your navy backpack · Central Library';
-                  String matchImage = 'assets/images/backpack.png';
-
-                  final snapData = snapshot.data;
-                  if (snapData != null && snapData.docs.isNotEmpty) {
-                    final latestLost = Map<String, dynamic>.from(
-                      snapData.docs.first.data(),
-                    );
-                    final lostName =
-                    (latestLost['itemName'] ?? '').toString().trim();
-                    final lostLoc =
-                    (latestLost['lastSeenLocation'] ?? '').toString().trim();
-                    final lostCat =
-                    (latestLost['category'] ?? '').toString().trim();
-                    if (lostName.isNotEmpty) matchTitle = lostName;
-                    if (lostLoc.isNotEmpty) {
-                      matchSubtitle = 'Reported lost · $lostLoc';
-                    }
-                    if (lostCat.isNotEmpty) {
-                      matchImage = _imageForCategory(lostCat);
-                    }
-                  }
+                  final match = viewModel.resolveMatchCard(
+                    snapshot.data ?? const <CampusItem>[],
+                  );
 
                   return Container(
                     padding: const EdgeInsets.all(12),
@@ -438,7 +324,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           child: ClipRRect(
                             borderRadius: BorderRadius.circular(14),
                             child: Image.asset(
-                              matchImage,
+                              match.imageAsset,
                               fit: BoxFit.cover,
                               errorBuilder: (context, error, stackTrace) {
                                 return const Icon(
@@ -456,7 +342,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                matchTitle,
+                                match.title,
                                 style: const TextStyle(
                                   fontSize: 15,
                                   fontWeight: FontWeight.bold,
@@ -465,7 +351,7 @@ class _HomeScreenState extends State<HomeScreen> {
                               ),
                               const SizedBox(height: 4),
                               Text(
-                                matchSubtitle,
+                                match.subtitle,
                                 style: const TextStyle(
                                   fontSize: 12,
                                   color: Colors.blueGrey,
@@ -597,7 +483,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 const SizedBox(height: 8),
                 Container(
                   padding:
-                  const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                   decoration: BoxDecoration(
                     color: const Color(0xFFE8F8F0),
                     borderRadius: BorderRadius.circular(10),

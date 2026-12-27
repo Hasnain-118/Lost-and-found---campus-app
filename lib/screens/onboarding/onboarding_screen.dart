@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+
+import '../../viewmodels/onboarding_view_model.dart';
 import '../auth/login_screen.dart';
 
 class OnboardingScreen extends StatefulWidget {
@@ -9,40 +11,31 @@ class OnboardingScreen extends StatefulWidget {
 }
 
 class _OnboardingScreenState extends State<OnboardingScreen> {
-  final controller = PageController();
-  int currentPage = 0;
+  late final OnboardingViewModel viewModel;
 
-  final titles = [
-    'Found something?',
-    'Lost something?',
-    'Find possible matches',
-  ];
-
-  final descriptions = [
-    'Take a photo and help someone find their lost item.',
-    'Search campus reports to find your belongings.',
-    'Compare item details and locations to find a match.',
-  ];
-
-  // Icons ki jaga ab images ke paths
-  final images = [
-    'assets/images/found.png',
-    'assets/images/lost.png',
-    'assets/images/match.png',
-  ];
-
-  void openLogin() {
-    Navigator.pushReplacement(
-      context,
-      MaterialPageRoute(
-        builder: (context) => const LoginScreen(),
-      ),
+  @override
+  void initState() {
+    super.initState();
+    viewModel = OnboardingViewModel(
+      onOpenLogin: () {
+        if (!mounted) return;
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(builder: (context) => const LoginScreen()),
+        );
+      },
     );
+    viewModel.addListener(_onViewModelChanged);
+  }
+
+  void _onViewModelChanged() {
+    if (mounted) setState(() {});
   }
 
   @override
   void dispose() {
-    controller.dispose();
+    viewModel.removeListener(_onViewModelChanged);
+    viewModel.dispose();
     super.dispose();
   }
 
@@ -71,27 +64,22 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                         ),
                       ),
                       TextButton(
-                        onPressed: openLogin,
+                        onPressed: viewModel.openLogin,
                         child: const Text('Skip'),
                       ),
                     ],
                   ),
-
                   Expanded(
                     child: PageView.builder(
-                      controller: controller,
-                      itemCount: titles.length,
-                      onPageChanged: (index) {
-                        setState(() => currentPage = index);
-                      },
+                      controller: viewModel.pageController,
+                      itemCount: OnboardingViewModel.pages.length,
+                      onPageChanged: viewModel.onPageChanged,
                       itemBuilder: (context, index) {
+                        final page = OnboardingViewModel.pages[index];
                         return SingleChildScrollView(
-                          padding: const EdgeInsets.symmetric(
-                            vertical: 32,
-                          ),
+                          padding: const EdgeInsets.symmetric(vertical: 32),
                           child: Column(
                             children: [
-                              // Yahan icon ki jaga image hai
                               Container(
                                 height: 200,
                                 width: double.infinity,
@@ -102,9 +90,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                                 child: ClipRRect(
                                   borderRadius: BorderRadius.circular(24),
                                   child: Image.asset(
-                                    images[index],
+                                    page.imageAsset,
                                     fit: BoxFit.cover,
-                                    // Agar image na mile to ye dikhega
                                     errorBuilder: (context, error, stackTrace) {
                                       return const Center(
                                         child: Icon(
@@ -119,7 +106,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                               ),
                               const SizedBox(height: 32),
                               Text(
-                                titles[index],
+                                page.title,
                                 textAlign: TextAlign.center,
                                 style: const TextStyle(
                                   fontSize: 26,
@@ -128,7 +115,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                               ),
                               const SizedBox(height: 16),
                               Text(
-                                descriptions[index],
+                                page.description,
                                 textAlign: TextAlign.center,
                                 style: const TextStyle(
                                   fontSize: 16,
@@ -142,10 +129,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                       },
                     ),
                   ),
-
-                  Text('${currentPage + 1} / ${titles.length}'),
+                  Text(viewModel.pageCounter),
                   const SizedBox(height: 16),
-
                   SizedBox(
                     width: double.infinity,
                     height: 50,
@@ -154,26 +139,12 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                         backgroundColor: purple,
                         foregroundColor: Colors.white,
                       ),
-                      onPressed: () {
-                        if (currentPage == titles.length - 1) {
-                          openLogin();
-                        } else {
-                          controller.nextPage(
-                            duration: const Duration(milliseconds: 300),
-                            curve: Curves.easeInOut,
-                          );
-                        }
-                      },
-                      child: Text(
-                        currentPage == titles.length - 1
-                            ? 'Get Started'
-                            : 'Continue',
-                      ),
+                      onPressed: viewModel.continueOrFinish,
+                      child: Text(viewModel.actionLabel),
                     ),
                   ),
-
                   TextButton(
-                    onPressed: openLogin,
+                    onPressed: viewModel.openLogin,
                     child: const Text('Already have an account? Log in'),
                   ),
                 ],

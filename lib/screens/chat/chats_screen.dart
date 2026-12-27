@@ -1,48 +1,35 @@
 import 'package:flutter/material.dart';
 
+import '../../viewmodels/chats_view_model.dart';
 import '../../widgets/app_menu_button.dart';
 
-class ChatsScreen extends StatelessWidget {
+class ChatsScreen extends StatefulWidget {
   const ChatsScreen({super.key});
 
-  final List<Map<String, dynamic>> _chats = const [
-    {
-      'name': 'Junaid Sarwar',
-      'initials': 'JK',
-      'item': 'iphone 14 pro max',
-      'message': 'I can meet you at the Library Desk.',
-      'time': '2m',
-      'unread': 2,
-      'image': 'assets/images/phone.png',
-    },
-    {
-      'name': 'Hasnain Iftikhar',
-      'initials': 'HI',
-      'item': 'Keys with teal keyring',
-      'message': 'Thanks, I\'ll check with security.',
-      'time': '1h',
-      'unread': 1,
-      'image': 'assets/images/wallet.png',
-    },
-    {
-      'name': 'Minahil Rani',
-      'initials': 'MR',
-      'item': 'Silver laptop',
-      'message': 'Glad we found the owner!',
-      'time': 'Tue',
-      'unread': 0,
-      'image': 'assets/images/phone.png',
-    },
-    {
-      'name': 'Campus Security',
-      'initials': 'CS',
-      'item': 'University ID card',
-      'message': 'Collected from the desk. Thank you.',
-      'time': 'Mon',
-      'unread': 0,
-      'image': 'assets/images/bottle.png',
-    },
-  ];
+  @override
+  State<ChatsScreen> createState() => _ChatsScreenState();
+}
+
+class _ChatsScreenState extends State<ChatsScreen> {
+  late final ChatsViewModel viewModel;
+
+  @override
+  void initState() {
+    super.initState();
+    viewModel = ChatsViewModel();
+    viewModel.addListener(_onViewModelChanged);
+  }
+
+  void _onViewModelChanged() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    viewModel.removeListener(_onViewModelChanged);
+    viewModel.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -57,21 +44,30 @@ class ChatsScreen extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Header with Menu Button
               Row(
                 children: [
                   const AppMenuButton(),
                   const SizedBox(width: 8),
                   const Expanded(
-                    child: Text('Chats', style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: Color(0xFF182237))),
+                    child: Text(
+                      'Chats',
+                      style: TextStyle(
+                        fontSize: 24,
+                        fontWeight: FontWeight.bold,
+                        color: Color(0xFF182237),
+                      ),
+                    ),
                   ),
                 ],
               ),
               const SizedBox(height: 4),
-              const Text('Good conversations. Happy returns.', style: TextStyle(fontSize: 13, color: Colors.blueGrey)),
+              Text(
+                ChatsViewModel.subtitle,
+                style: const TextStyle(fontSize: 13, color: Colors.blueGrey),
+              ),
               const SizedBox(height: 16),
-
               TextField(
+                controller: viewModel.searchController,
                 decoration: InputDecoration(
                   hintText: 'Search conversations',
                   hintStyle: const TextStyle(color: Colors.grey, fontSize: 14),
@@ -80,34 +76,57 @@ class ChatsScreen extends StatelessWidget {
                   filled: true,
                   fillColor: Colors.white,
                   contentPadding: const EdgeInsets.symmetric(vertical: 12),
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: const BorderSide(color: Color(0xFFE0E4EF))),
-                  enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: const BorderSide(color: Color(0xFFE0E4EF))),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(16),
+                    borderSide: const BorderSide(color: Color(0xFFE0E4EF)),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(16),
+                    borderSide: const BorderSide(color: Color(0xFFE0E4EF)),
+                  ),
                 ),
               ),
               const SizedBox(height: 16),
-
               Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                    decoration: BoxDecoration(color: const Color(0xFFEFEDFF), borderRadius: BorderRadius.circular(10)),
-                    child: const Text('All messages', style: TextStyle(color: purple, fontWeight: FontWeight.bold, fontSize: 12)),
-                  ),
-                  const SizedBox(width: 8),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                    decoration: BoxDecoration(color: Colors.transparent, borderRadius: BorderRadius.circular(10)),
-                    child: const Text('Unread · 2', style: TextStyle(color: Colors.blueGrey, fontSize: 12)),
-                  ),
-                ],
+                children: List.generate(ChatsViewModel.filterLabels.length, (index) {
+                  final isSelected = viewModel.selectedFilterIndex == index;
+                  return GestureDetector(
+                    onTap: () => viewModel.selectFilter(index),
+                    child: Container(
+                      margin: EdgeInsets.only(
+                        right: index < ChatsViewModel.filterLabels.length - 1
+                            ? 8
+                            : 0,
+                      ),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 6,
+                      ),
+                      decoration: BoxDecoration(
+                        color: isSelected
+                            ? const Color(0xFFEFEDFF)
+                            : Colors.transparent,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Text(
+                        ChatsViewModel.filterLabels[index],
+                        style: TextStyle(
+                          color: isSelected ? purple : Colors.blueGrey,
+                          fontWeight:
+                              isSelected ? FontWeight.bold : FontWeight.normal,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ),
+                  );
+                }),
               ),
               const SizedBox(height: 16),
-
               Expanded(
                 child: ListView.builder(
-                  itemCount: _chats.length,
+                  itemCount: viewModel.visibleConversations.length,
                   itemBuilder: (context, index) {
-                    final chat = _chats[index];
+                    final chat = viewModel.visibleConversations[index];
                     return GestureDetector(
                       onTap: () {
                         Navigator.pushNamed(context, '/chat-detail');
@@ -125,7 +144,14 @@ class ChatsScreen extends StatelessWidget {
                             CircleAvatar(
                               radius: 20,
                               backgroundColor: const Color(0xFFEFEDFF),
-                              child: Text(chat['initials'], style: const TextStyle(color: purple, fontWeight: FontWeight.bold, fontSize: 13)),
+                              child: Text(
+                                chat.initials,
+                                style: const TextStyle(
+                                  color: purple,
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 13,
+                                ),
+                              ),
                             ),
                             const SizedBox(width: 12),
                             Expanded(
@@ -133,16 +159,45 @@ class ChatsScreen extends StatelessWidget {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Row(
-                                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                    mainAxisAlignment:
+                                        MainAxisAlignment.spaceBetween,
                                     children: [
-                                      Text(chat['name'], style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: Color(0xFF182237))),
-                                      Text(chat['time'], style: const TextStyle(fontSize: 11, color: Colors.blueGrey)),
+                                      Text(
+                                        chat.name,
+                                        style: const TextStyle(
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: 14,
+                                          color: Color(0xFF182237),
+                                        ),
+                                      ),
+                                      Text(
+                                        chat.time,
+                                        style: const TextStyle(
+                                          fontSize: 11,
+                                          color: Colors.blueGrey,
+                                        ),
+                                      ),
                                     ],
                                   ),
                                   const SizedBox(height: 2),
-                                  Text(chat['item'], style: const TextStyle(fontSize: 11, color: purple, fontWeight: FontWeight.w500)),
+                                  Text(
+                                    chat.item,
+                                    style: const TextStyle(
+                                      fontSize: 11,
+                                      color: purple,
+                                      fontWeight: FontWeight.w500,
+                                    ),
+                                  ),
                                   const SizedBox(height: 2),
-                                  Text(chat['message'], maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, color: Colors.blueGrey)),
+                                  Text(
+                                    chat.message,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontSize: 12,
+                                      color: Colors.blueGrey,
+                                    ),
+                                  ),
                                 ],
                               ),
                             ),
@@ -151,14 +206,26 @@ class ChatsScreen extends StatelessWidget {
                               children: [
                                 ClipRRect(
                                   borderRadius: BorderRadius.circular(8),
-                                  child: Image.asset(chat['image'], width: 36, height: 36, fit: BoxFit.cover),
+                                  child: Image.asset(
+                                    chat.imageAsset,
+                                    width: 36,
+                                    height: 36,
+                                    fit: BoxFit.cover,
+                                  ),
                                 ),
-                                if (chat['unread'] > 0) ...[
+                                if (chat.hasUnread) ...[
                                   const SizedBox(height: 6),
                                   CircleAvatar(
                                     radius: 9,
                                     backgroundColor: purple,
-                                    child: Text('${chat['unread']}', style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold)),
+                                    child: Text(
+                                      '${chat.unread}',
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 10,
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
                                   ),
                                 ],
                               ],
@@ -170,18 +237,24 @@ class ChatsScreen extends StatelessWidget {
                   },
                 ),
               ),
-
               Container(
                 padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(color: const Color(0xFFEFEDFF), borderRadius: BorderRadius.circular(14)),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFEFEDFF),
+                  borderRadius: BorderRadius.circular(14),
+                ),
                 child: Row(
                   children: const [
                     Icon(Icons.shield_outlined, color: purple, size: 20),
                     SizedBox(width: 10),
                     Expanded(
                       child: Text(
-                        'Keep conversations on campus\nNever share passwords, payment details, or verification codes.',
-                        style: TextStyle(fontSize: 11, color: Colors.blueGrey, height: 1.3),
+                        ChatsViewModel.safetyTip,
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: Colors.blueGrey,
+                          height: 1.3,
+                        ),
                       ),
                     ),
                   ],

@@ -1,8 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
-import 'package:firebase_auth/firebase_auth.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'verify_email_screen.dart';
+
+import '../../../viewmodels/signup_view_model.dart';
 
 /// App colors in one place. Login screen mein bhi yehi colors hain, to
 /// dono ko `lib/app_colors.dart` mein move karke share kar sakte hain.
@@ -20,151 +19,41 @@ class SignupScreen extends StatefulWidget {
 }
 
 class _SignupScreenState extends State<SignupScreen> {
-  static final _emailPattern = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$');
-  static final _phonePattern = RegExp(r'^\+?[0-9\s-]{7,15}$');
+  late final SignupViewModel viewModel;
 
-  static const _departments = [
-    'Software Engineering',
-    'Computer Science',
-    'Electrical Engineering',
-    'Mechanical Engineering',
-    'Business Administration',
-    'Other',
-  ];
-
-  final _formKey = GlobalKey<FormState>();
-  final _nameController = TextEditingController();
-  final _emailController = TextEditingController();
-  final _idController = TextEditingController();
-  final _phoneController = TextEditingController();
-  final _passwordController = TextEditingController();
-
-  String? _department;
-  bool _hidePassword = true;
-  bool _accepted = false;
-  bool _showTermsError = false;
-  bool _isLoading = false;
+  @override
+  void initState() {
+    super.initState();
+    viewModel = SignupViewModel(
+      onMessage: (message) {
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(content: Text(message)),
+          );
+      },
+      onSuccess: () {
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => VerifyEmailScreen(
+              email: viewModel.emailController.text.trim(),
+            ),
+          ),
+        );
+      },
+    );
+    viewModel.addListener(() {
+      if (mounted) {
+        setState(() {});
+      }
+    });
+  }
 
   @override
   void dispose() {
-    _nameController.dispose();
-    _emailController.dispose();
-    _idController.dispose();
-    _phoneController.dispose();
-    _passwordController.dispose();
+    viewModel.dispose();
     super.dispose();
-  }
-
-  void _showMessage(String message) {
-    if (!mounted) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(content: Text(message)),
-      );
-  }
-
-  String _friendlySignupError(FirebaseAuthException e) {
-    switch (e.code) {
-      case 'email-already-in-use':
-        return 'This email is already registered. Try logging in.';
-      case 'invalid-email':
-        return 'Invalid email address format.';
-      case 'weak-password':
-        return 'Password is too weak. Use at least 8 characters.';
-      case 'network-request-failed':
-        return 'Network error. Please check your internet connection.';
-      default:
-        return e.message ?? 'Could not create account. Please try again.';
-    }
-  }
-
-  Future<void> _signup() async {
-    FocusScope.of(context).unfocus();
-
-    final formIsValid = _formKey.currentState!.validate();
-    setState(() => _showTermsError = !_accepted);
-
-    if (!formIsValid || !_accepted || _isLoading) return;
-
-    final fullName = _nameController.text.trim();
-    final email = _emailController.text.trim();
-    final campusId = _idController.text.trim();
-    final phone = _phoneController.text.trim();
-    final password = _passwordController.text;
-
-    setState(() => _isLoading = true);
-
-    try {
-      final credential =
-      await FirebaseAuth.instance.createUserWithEmailAndPassword(
-        email: email,
-        password: password,
-      );
-
-      final user = credential.user;
-      if (user != null) {
-        await user.updateDisplayName(fullName);
-
-        await FirebaseFirestore.instance.collection('users').doc(user.uid).set({
-          'uid': user.uid,
-          'fullName': fullName,
-          'email': email,
-          'campusId': campusId,
-          'department': _department ?? '',
-          'phone': phone,
-          'createdAt': FieldValue.serverTimestamp(),
-        });
-      }
-
-      if (!mounted) return;
-      TextInput.finishAutofillContext();
-
-      Navigator.push(
-        context,
-        MaterialPageRoute(
-          builder: (_) => VerifyEmailScreen(
-            email: email,
-          ),
-        ),
-      );
-    } on FirebaseAuthException catch (e) {
-      _showMessage(_friendlySignupError(e));
-    } catch (e) {
-      _showMessage('Something went wrong while creating account.');
-    } finally {
-      if (mounted) {
-        setState(() => _isLoading = false);
-      }
-    }
-  }
-
-  // ---------- Validators ----------
-
-  String? _required(String? value) {
-    if (value == null || value.trim().isEmpty) return 'Required';
-    return null;
-  }
-
-  String? _validateEmail(String? value) {
-    final email = value?.trim() ?? '';
-    if (email.isEmpty) return 'Required';
-    if (!_emailPattern.hasMatch(email)) return 'Enter a valid email';
-    return null;
-  }
-
-  String? _validatePhone(String? value) {
-    final phone = value?.trim() ?? '';
-    if (phone.isEmpty) return null; // optional field
-    if (!_phonePattern.hasMatch(phone)) return 'Enter a valid phone number';
-    return null;
-  }
-
-  String? _validatePassword(String? value) {
-    final password = value ?? '';
-    if (password.length < 8) return 'Use at least 8 characters';
-    if (!RegExp(r'[0-9]').hasMatch(password)) return 'Include a number';
-    return null;
   }
 
   // ---------- UI ----------
@@ -186,7 +75,7 @@ class _SignupScreenState extends State<SignupScreen> {
             constraints: const BoxConstraints(maxWidth: 390),
             child: AutofillGroup(
               child: Form(
-                key: _formKey,
+                key: viewModel.formKey,
                 autovalidateMode: AutovalidateMode.onUserInteraction,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -198,24 +87,24 @@ class _SignupScreenState extends State<SignupScreen> {
                     const SizedBox(height: 30),
 
                     _textField(
-                      controller: _nameController,
+                      controller: viewModel.nameController,
                       label: 'Full name',
                       keyboardType: TextInputType.name,
                       capitalization: TextCapitalization.words,
                       autofillHints: const [AutofillHints.name],
-                      validator: _required,
+                      validator: viewModel.required,
                     ),
                     _textField(
-                      controller: _emailController,
+                      controller: viewModel.emailController,
                       label: 'University email',
                       keyboardType: TextInputType.emailAddress,
                       autofillHints: const [AutofillHints.email],
-                      validator: _validateEmail,
+                      validator: viewModel.validateEmail,
                     ),
                     _textField(
-                      controller: _idController,
+                      controller: viewModel.idController,
                       label: 'Student / employee ID',
-                      validator: _required,
+                      validator: viewModel.required,
                     ),
 
                     // Department
@@ -224,7 +113,7 @@ class _SignupScreenState extends State<SignupScreen> {
                       child: DropdownButtonFormField<String>(
                         isExpanded: true,
                         decoration: _inputStyle('Department'),
-                        items: _departments
+                        items: SignupViewModel.departments
                             .map(
                               (name) => DropdownMenuItem(
                             value: name,
@@ -232,10 +121,10 @@ class _SignupScreenState extends State<SignupScreen> {
                           ),
                         )
                             .toList(),
-                        onChanged: _isLoading
+                        onChanged: viewModel.isLoading
                             ? null
                             : (value) {
-                          setState(() => _department = value);
+                          viewModel.setDepartment(value);
                         },
                         validator: (value) =>
                         value == null ? 'Select a department' : null,
@@ -243,18 +132,18 @@ class _SignupScreenState extends State<SignupScreen> {
                     ),
 
                     _textField(
-                      controller: _phoneController,
+                      controller: viewModel.phoneController,
                       label: 'Phone number (optional)',
                       keyboardType: TextInputType.phone,
                       autofillHints: const [AutofillHints.telephoneNumber],
-                      validator: _validatePhone,
+                      validator: viewModel.validatePhone,
                     ),
 
                     // Password
                     TextFormField(
-                      controller: _passwordController,
-                      enabled: !_isLoading,
-                      obscureText: _hidePassword,
+                      controller: viewModel.passwordController,
+                      enabled: !viewModel.isLoading,
+                      obscureText: viewModel.hidePassword,
                       textInputAction: TextInputAction.done,
                       autofillHints: const [AutofillHints.newPassword],
                       autocorrect: false,
@@ -263,24 +152,24 @@ class _SignupScreenState extends State<SignupScreen> {
                         'Password',
                         helper: 'At least 8 characters, including a number',
                         suffixIcon: IconButton(
-                          tooltip: _hidePassword
+                          tooltip: viewModel.hidePassword
                               ? 'Show password'
                               : 'Hide password',
                           icon: Icon(
-                            _hidePassword
+                            viewModel.hidePassword
                                 ? Icons.visibility_off_outlined
                                 : Icons.visibility_outlined,
                           ),
-                          onPressed: _isLoading
+                          onPressed: viewModel.isLoading
                               ? null
                               : () {
-                            setState(() => _hidePassword = !_hidePassword);
+                            viewModel.toggleHidePassword();
                           },
                         ),
                       ),
-                      validator: _validatePassword,
+                      validator: viewModel.validatePassword,
                       onFieldSubmitted: (_) {
-                        if (!_isLoading) _signup();
+                        if (!viewModel.isLoading) viewModel.signup();
                       },
                     ),
                     const SizedBox(height: 12),
@@ -294,17 +183,14 @@ class _SignupScreenState extends State<SignupScreen> {
                         'I accept the Terms and Privacy Policy',
                         style: TextStyle(fontSize: 13),
                       ),
-                      value: _accepted,
-                      onChanged: _isLoading
+                      value: viewModel.accepted,
+                      onChanged: viewModel.isLoading
                           ? null
                           : (value) {
-                        setState(() {
-                          _accepted = value ?? false;
-                          if (_accepted) _showTermsError = false;
-                        });
+                        viewModel.setAccepted(value ?? false);
                       },
                     ),
-                    if (_showTermsError)
+                    if (viewModel.showTermsError)
                       Padding(
                         padding: const EdgeInsets.only(bottom: 4),
                         child: Text(
@@ -320,7 +206,7 @@ class _SignupScreenState extends State<SignupScreen> {
                     SizedBox(
                       height: 50,
                       child: FilledButton(
-                        onPressed: _isLoading ? null : _signup,
+                        onPressed: viewModel.isLoading ? null : viewModel.signup,
                         style: FilledButton.styleFrom(
                           backgroundColor: _Palette.purple,
                           foregroundColor: Colors.white,
@@ -328,7 +214,7 @@ class _SignupScreenState extends State<SignupScreen> {
                             borderRadius: BorderRadius.circular(12),
                           ),
                         ),
-                        child: _isLoading
+                        child: viewModel.isLoading
                             ? const SizedBox(
                           width: 22,
                           height: 22,
@@ -342,7 +228,7 @@ class _SignupScreenState extends State<SignupScreen> {
                     ),
                     TextButton(
                       onPressed:
-                      _isLoading ? null : () => Navigator.pop(context),
+                      viewModel.isLoading ? null : () => Navigator.pop(context),
                       child: const Text('Already have an account? Log in'),
                     ),
                   ],
@@ -368,7 +254,7 @@ class _SignupScreenState extends State<SignupScreen> {
       padding: const EdgeInsets.only(bottom: 16),
       child: TextFormField(
         controller: controller,
-        enabled: !_isLoading,
+        enabled: !viewModel.isLoading,
         keyboardType: keyboardType,
         textCapitalization: capitalization,
         textInputAction: TextInputAction.next,

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:firebase_auth/firebase_auth.dart';
+
+import '../../../viewmodels/reset_password_view_model.dart';
 
 class ResetPasswordScreen extends StatefulWidget {
   const ResetPasswordScreen({super.key});
@@ -9,74 +10,31 @@ class ResetPasswordScreen extends StatefulWidget {
 }
 
 class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
-  final _formKey = GlobalKey<FormState>();
-  final _emailController = TextEditingController();
+  late final ResetPasswordViewModel viewModel;
 
-  // Link send hone ke baad confirmation box dikhane ke liye flag
-  bool _isLinkSent = false;
-  bool _isLoading = false;
+  @override
+  void initState() {
+    super.initState();
+    viewModel = ResetPasswordViewModel(
+      onMessage: (message) {
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(content: Text(message)),
+          );
+      },
+    );
+    viewModel.addListener(() {
+      if (mounted) {
+        setState(() {});
+      }
+    });
+  }
 
   @override
   void dispose() {
-    _emailController.dispose();
+    viewModel.dispose();
     super.dispose();
-  }
-
-  void _showMessage(String message) {
-    if (!mounted) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(content: Text(message)),
-      );
-  }
-
-  String _friendlyResetError(FirebaseAuthException e) {
-    switch (e.code) {
-      case 'invalid-email':
-        return 'Invalid email address format.';
-      case 'user-not-found':
-        return 'No account found with this email address.';
-      case 'too-many-requests':
-        return 'Too many requests. Please try again later.';
-      case 'network-request-failed':
-        return 'Network error. Please check your internet connection.';
-      default:
-        return e.message ?? 'Could not send reset email. Please try again.';
-    }
-  }
-
-  Future<void> _sendResetLink() async {
-    FocusScope.of(context).unfocus();
-
-    if (!_formKey.currentState!.validate() || _isLoading) {
-      return;
-    }
-
-    final email = _emailController.text.trim();
-
-    setState(() {
-      _isLoading = true;
-      _isLinkSent = false;
-    });
-
-    try {
-      await FirebaseAuth.instance.sendPasswordResetEmail(email: email);
-      if (!mounted) return;
-      setState(() {
-        _isLinkSent = true;
-      });
-    } on FirebaseAuthException catch (e) {
-      _showMessage(_friendlyResetError(e));
-    } catch (e) {
-      _showMessage('Something went wrong. Please try again.');
-    } finally {
-      if (mounted) {
-        setState(() {
-          _isLoading = false;
-        });
-      }
-    }
   }
 
   @override
@@ -91,7 +49,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
         elevation: 0,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back, color: Color(0xFF182237)),
-          onPressed: _isLoading ? null : () => Navigator.pop(context),
+          onPressed: viewModel.isLoading ? null : () => Navigator.pop(context),
         ),
         title: const Text(
           'Reset password',
@@ -108,7 +66,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 390),
               child: Form(
-                key: _formKey,
+                key: viewModel.formKey,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -167,8 +125,8 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
 
                     // Email Field
                     TextFormField(
-                      controller: _emailController,
-                      enabled: !_isLoading,
+                      controller: viewModel.emailController,
+                      enabled: !viewModel.isLoading,
                       keyboardType: TextInputType.emailAddress,
                       textInputAction: TextInputAction.done,
                       decoration: InputDecoration(
@@ -205,7 +163,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                         return null;
                       },
                       onFieldSubmitted: (_) {
-                        if (!_isLoading) _sendResetLink();
+                        if (!viewModel.isLoading) viewModel.sendResetLink();
                       },
                     ),
                     const SizedBox(height: 20),
@@ -214,7 +172,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                     SizedBox(
                       height: 52,
                       child: FilledButton(
-                        onPressed: _isLoading ? null : _sendResetLink,
+                        onPressed: viewModel.isLoading ? null : viewModel.sendResetLink,
                         style: FilledButton.styleFrom(
                           backgroundColor: purple,
                           foregroundColor: Colors.white,
@@ -222,7 +180,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                             borderRadius: BorderRadius.circular(14),
                           ),
                         ),
-                        child: _isLoading
+                        child: viewModel.isLoading
                             ? const SizedBox(
                           width: 22,
                           height: 22,
@@ -243,7 +201,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                     const SizedBox(height: 24),
 
                     // Confirmation Box (Shown when button is clicked)
-                    if (_isLinkSent) ...[
+                    if (viewModel.isLinkSent) ...[
                       Container(
                         padding: const EdgeInsets.all(16),
                         decoration: BoxDecoration(
@@ -295,7 +253,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                       height: 52,
                       child: TextButton(
                         onPressed:
-                        _isLoading ? null : () => Navigator.pop(context),
+                        viewModel.isLoading ? null : () => Navigator.pop(context),
                         style: TextButton.styleFrom(
                           backgroundColor: const Color(0xFFEEF0FA),
                           shape: RoundedRectangleBorder(

@@ -1,39 +1,37 @@
 import 'package:flutter/material.dart';
 
 import '../navigation/main_shell.dart';
+import '../viewmodels/custom_bottom_nav_view_model.dart';
 
 /// Shared bottom navigation bar used across the authenticated app.
 ///
-/// Contains exactly five items in a fixed order:
-/// Home, Search, Report, Chats, Profile.
-///
-/// Layout rules that keep the bar tidy on every screen size:
-///
-/// * Every item owns exactly one fifth of the bar width ([Expanded]), so the
-///   spacing between the five items is always equal.
-/// * Every item reserves the same [_iconBandHeight] for its icon — tab icons
-///   are centred inside it while the central Report button fills it — so all
-///   five icons align vertically and all five labels share one baseline.
-/// * The bar paints full-bleed down to the bottom of the screen while its
-///   content avoids the system bottom inset ([SafeArea]).
-///
-/// Behaviour:
-///
-/// * Tab items switch the central [MainShell] tab — they never stack
-///   duplicate screens and always land back on the single shell.
-/// * The central Report button opens the existing report chooser flow.
-/// * [currentIndex] is the bottom bar slot (0 Home, 1 Search, 2 Report,
-///   3 Chats, 4 Profile), or `null` when the bar is shown on a secondary
-///   screen that is not one of the five destinations (no active item).
-class CustomBottomNav extends StatelessWidget {
+/// Items and selection state come from [CustomBottomNavViewModel]; this widget
+/// only renders the bar and forwards tab/report actions.
+class CustomBottomNav extends StatefulWidget {
   const CustomBottomNav({super.key, this.currentIndex});
 
   final int? currentIndex;
 
-  /// Height every item reserves for its icon area. The central Report button
-  /// fills this band completely while each tab icon is centred within it,
-  /// which keeps the five labels on one shared baseline.
-  static const double _iconBandHeight = 48;
+  @override
+  State<CustomBottomNav> createState() => _CustomBottomNavState();
+}
+
+class _CustomBottomNavState extends State<CustomBottomNav> {
+  late final CustomBottomNavViewModel viewModel;
+
+  @override
+  void initState() {
+    super.initState();
+    viewModel = CustomBottomNavViewModel(currentIndex: widget.currentIndex);
+  }
+
+  @override
+  void didUpdateWidget(covariant CustomBottomNav oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.currentIndex != widget.currentIndex) {
+      viewModel.updateCurrentIndex(widget.currentIndex);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -65,11 +63,12 @@ class CustomBottomNav extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(8, 6, 8, 8),
             child: Row(
               children: [
-                _buildNavItem(context, icon: Icons.home_rounded, label: 'Home', slot: 0, tabIndex: 0),
-                _buildNavItem(context, icon: Icons.search_rounded, label: 'Search', slot: 1, tabIndex: 1),
-                _buildReportButton(context),
-                _buildNavItem(context, icon: Icons.chat_bubble_outline_rounded, label: 'Chats', slot: 3, tabIndex: 2),
-                _buildNavItem(context, icon: Icons.person_outline_rounded, label: 'Profile', slot: 4, tabIndex: 3),
+                for (final item in CustomBottomNavViewModel.items) ...[
+                  if (item.isReportAction)
+                    _buildReportButton(context, item)
+                  else
+                    _buildNavItem(context, item),
+                ],
               ],
             ),
           ),
@@ -78,10 +77,7 @@ class CustomBottomNav extends StatelessWidget {
     );
   }
 
-  /// Central Report action — the prominent purple rounded square with a white
-  /// plus icon, sitting in the same icon band as the tab icons so every
-  /// label lines up on one baseline.
-  Widget _buildReportButton(BuildContext context) {
+  Widget _buildReportButton(BuildContext context, BottomNavItem item) {
     const purple = Color(0xFF5140EB);
 
     return Expanded(
@@ -93,7 +89,7 @@ class CustomBottomNav extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             SizedBox(
-              height: _iconBandHeight,
+              height: CustomBottomNavViewModel.iconBandHeight,
               width: double.infinity,
               child: Center(
                 child: Container(
@@ -129,37 +125,30 @@ class CustomBottomNav extends StatelessWidget {
     );
   }
 
-  Widget _buildNavItem(
-    BuildContext context, {
-    required IconData icon,
-    required String label,
-    required int slot,
-    required int tabIndex,
-  }) {
+  Widget _buildNavItem(BuildContext context, BottomNavItem item) {
     const purple = Color(0xFF5140EB);
-    final isSelected = currentIndex == slot;
+    final isSelected = viewModel.isSelected(item);
 
     return Expanded(
       child: InkWell(
-        key: ValueKey('bottom_nav_$label'),
+        key: ValueKey('bottom_nav_${item.label}'),
         borderRadius: BorderRadius.circular(12),
         onTap: () {
-          if (!isSelected) {
-            MainShell.goToTab(context, tabIndex);
+          if (!isSelected && item.tabIndex != null) {
+            MainShell.goToTab(context, item.tabIndex!);
           }
         },
         child: Container(
-          // Transparent decoration makes the whole cell the tap target.
           color: Colors.transparent,
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               SizedBox(
-                height: _iconBandHeight,
+                height: CustomBottomNavViewModel.iconBandHeight,
                 width: double.infinity,
                 child: Center(
                   child: Icon(
-                    icon,
+                    item.icon,
                     color: isSelected ? purple : Colors.blueGrey,
                     size: 24,
                   ),
@@ -167,7 +156,7 @@ class CustomBottomNav extends StatelessWidget {
               ),
               const SizedBox(height: 4),
               Text(
-                label,
+                item.label,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(

@@ -1,12 +1,15 @@
-import 'package:firebase_auth/firebase_auth.dart';
-import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 
 import '../../models/report_item.dart';
 import '../../services/reports_repository.dart';
+import '../../viewmodels/my_reports_view_model.dart';
 import '../../widgets/app_menu_button.dart';
 import 'edit_report_screen.dart';
 
+/// View for the My Reports screen.
+///
+/// All state (repository, live reports, filter selection, counts)
+/// comes from [MyReportsViewModel]; this widget only renders.
 class MyReportsScreen extends StatefulWidget {
   const MyReportsScreen({super.key, this.repository});
 
@@ -18,110 +21,23 @@ class MyReportsScreen extends StatefulWidget {
 }
 
 class _MyReportsScreenState extends State<MyReportsScreen> {
-  static final List<ReportItem> _sampleReports = [
-    ReportItem.sample(
-      id: 'sample-1',
-      title: 'Navy Herschel backpack',
-      subtitle: 'Library Desk · Today, 2:35 PM',
-      type: 'Lost',
-      status: 'Searching',
-      image: 'assets/images/bag.png',
-    ),
-    ReportItem.sample(
-      id: 'sample-2',
-      title: 'University ID card',
-      subtitle: 'Security Office · 6 Oct',
-      type: 'Lost',
-      status: 'Returned',
-      image: 'assets/images/wallet.png',
-    ),
-    ReportItem.sample(
-      id: 'sample-3',
-      title: 'Sage insulated bottle',
-      subtitle: 'Sports Complex · 2 Oct',
-      type: 'Found',
-      status: 'Returned',
-      image: 'assets/images/bottle.png',
-    ),
-    ReportItem.sample(
-      id: 'sample-4',
-      title: 'Silver laptop',
-      subtitle: 'Cafeteria · 28 Sep',
-      type: 'Found',
-      status: 'Handover planned',
-      image: 'assets/images/phone.png',
-    ),
-    ReportItem.sample(
-      id: 'sample-5',
-      title: 'Keys with teal keyring',
-      subtitle: 'Block A entrance · 21 Sep',
-      type: 'Found',
-      status: 'Reported',
-      image: 'assets/images/bag.png',
-    ),
-    ReportItem.sample(
-      id: 'sample-6',
-      title: 'Black umbrella',
-      subtitle: 'Bus stop shelter · 12 Sep',
-      type: 'Found',
-      status: 'Returned',
-      image: 'assets/images/backpack.png',
-    ),
-    ReportItem.sample(
-      id: 'sample-7',
-      title: 'Leather wallet',
-      subtitle: 'Block A · 30 Aug',
-      type: 'Lost',
-      status: 'Returned',
-      image: 'assets/images/wallet.png',
-    ),
-    ReportItem.sample(
-      id: 'sample-8',
-      title: 'Wireless earbuds',
-      subtitle: 'Gym locker room · 18 Aug',
-      type: 'Lost',
-      status: 'Returned',
-      image: 'assets/images/phone.png',
-    ),
-    ReportItem.sample(
-      id: 'sample-9',
-      title: 'Calculator',
-      subtitle: 'Exam hall · 2 Aug',
-      type: 'Found',
-      status: 'Returned',
-      image: 'assets/images/bottle.png',
-    ),
-  ];
-
-  late final ReportsRepository _repository;
-  late final Stream<List<ReportItem>> _reportsStream;
-  int _selectedFilter = 0;
+  late final MyReportsViewModel viewModel;
 
   @override
   void initState() {
     super.initState();
-    _repository = widget.repository ?? FirestoreReportsRepository();
-    _reportsStream = _repository.watchReports();
+    viewModel = MyReportsViewModel(repository: widget.repository);
+    viewModel.addListener(() {
+      if (mounted) {
+        setState(() {});
+      }
+    });
   }
 
-  bool get _signedIn {
-    if (Firebase.apps.isEmpty) return false;
-    try {
-      return FirebaseAuth.instance.currentUser != null;
-    } catch (_) {
-      return false;
-    }
-  }
-
-  List<ReportItem> _applyFilter(List<ReportItem> allReports) {
-    switch (_selectedFilter) {
-      case 0:
-        return allReports.where((report) => report.isLost).toList();
-      case 1:
-        return allReports.where((report) => !report.isLost).toList();
-      default:
-        return allReports.where((report) => report.isReturned).toList();
-    }
+  @override
+  void dispose() {
+    viewModel.dispose();
+    super.dispose();
   }
 
   Future<void> _editReport(ReportItem report) async {
@@ -129,7 +45,7 @@ class _MyReportsScreenState extends State<MyReportsScreen> {
       context,
       MaterialPageRoute(
         builder: (context) =>
-            EditReportScreen(report: report, repository: _repository),
+            EditReportScreen(report: report, repository: viewModel.repository),
       ),
     );
 
@@ -145,7 +61,7 @@ class _MyReportsScreenState extends State<MyReportsScreen> {
         return AlertDialog(
           title: const Text('Delete report?'),
           content: Text(
-            'This will permanently remove “${report.itemName}” from your '
+            'This will permanently remove ${report.itemName} from your '
             'reports. This cannot be undone.',
           ),
           actions: [
@@ -169,8 +85,8 @@ class _MyReportsScreenState extends State<MyReportsScreen> {
     if (confirmed != true) return;
 
     try {
-      await _repository.deleteReport(report);
-      _showMessage('“${report.itemName}” was deleted.');
+      await viewModel.repository.deleteReport(report);
+      _showMessage('${report.itemName} was deleted.');
     } catch (_) {
       _showMessage('Could not delete the report. Please try again.');
     }
@@ -209,27 +125,17 @@ class _MyReportsScreenState extends State<MyReportsScreen> {
       ),
       body: SafeArea(
         child: StreamBuilder<List<ReportItem>>(
-          stream: _reportsStream,
+          stream: viewModel.reportsStream,
           builder: (context, snapshot) {
             final liveReports = snapshot.data ?? const <ReportItem>[];
-            // Show the built-in examples only in a preview environment (no
-            // signed-in Firebase user). Real users see their own reports, or
-            // the empty state below.
-            final combinedReports = liveReports.isEmpty && !_signedIn
-                ? _sampleReports
-                : liveReports;
+            final combinedReports =
+                viewModel.previewReports(liveReports);
 
-            final lostCount = combinedReports
-                .where((report) => report.isLost)
-                .length;
-            final foundCount = combinedReports
-                .where((report) => !report.isLost)
-                .length;
-            final returnedCount = combinedReports
-                .where((report) => report.isReturned)
-                .length;
+            final lostCount = viewModel.countLost(combinedReports);
+            final foundCount = viewModel.countFound(combinedReports);
+            final returnedCount = viewModel.countReturned(combinedReports);
 
-            final reports = _applyFilter(combinedReports);
+            final reports = viewModel.applyFilter(combinedReports);
 
             return SingleChildScrollView(
               padding: const EdgeInsets.all(20),
@@ -247,20 +153,20 @@ class _MyReportsScreenState extends State<MyReportsScreen> {
                     children: [
                       _buildFilterChip(
                         'My Lost · $lostCount',
-                        _selectedFilter == 0,
-                        () => setState(() => _selectedFilter = 0),
+                        viewModel.selectedFilter == 0,
+                        () => viewModel.setSelectedFilter(0),
                       ),
                       const SizedBox(width: 8),
                       _buildFilterChip(
                         'My Found · $foundCount',
-                        _selectedFilter == 1,
-                        () => setState(() => _selectedFilter = 1),
+                        viewModel.selectedFilter == 1,
+                        () => viewModel.setSelectedFilter(1),
                       ),
                       const SizedBox(width: 8),
                       _buildFilterChip(
                         'Returned · $returnedCount',
-                        _selectedFilter == 2,
-                        () => setState(() => _selectedFilter = 2),
+                        viewModel.selectedFilter == 2,
+                        () => viewModel.setSelectedFilter(2),
                       ),
                     ],
                   ),

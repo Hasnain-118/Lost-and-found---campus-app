@@ -23,6 +23,7 @@ import 'screens/report/report_selection_screen.dart';
 import 'screens/returns/item_returned_screen.dart';
 import 'screens/returns/plan_return_screen.dart';
 import 'screens/settings/settings_screen.dart';
+import 'viewmodels/splash_view_model.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -80,15 +81,24 @@ class SplashScreen extends StatefulWidget {
 }
 
 class _SplashScreenState extends State<SplashScreen> {
+  late final SplashViewModel viewModel;
+
   @override
   void initState() {
     super.initState();
-    Future.delayed(const Duration(seconds: 2), () {
-      if (!mounted) return;
-      // Home opens only after a successful login — the splash screen hands
-      // over to the login screen instead.
-      Navigator.pushReplacementNamed(context, '/login');
-    });
+    viewModel = SplashViewModel(
+      onFinished: () {
+        if (!mounted) return;
+        Navigator.pushReplacementNamed(context, '/login');
+      },
+    );
+    viewModel.start();
+  }
+
+  @override
+  void dispose() {
+    viewModel.dispose();
+    super.dispose();
   }
 
   @override
