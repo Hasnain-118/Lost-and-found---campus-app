@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../../../viewmodels/verify_email_view_model.dart';
 
@@ -19,12 +18,28 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
   void initState() {
     super.initState();
     viewModel = VerifyEmailViewModel(
-      onMessage: (text) {
+      onMessage: (message) {
         ScaffoldMessenger.of(context)
           ..hideCurrentSnackBar()
-          ..showSnackBar(SnackBar(content: Text(text)));
+          ..showSnackBar(SnackBar(content: Text(message)));
+      },
+      onVerified: () {
+        Navigator.pushNamedAndRemoveUntil(context, '/home', (route) => false);
       },
     );
+    viewModel.addListener(_onViewModelChanged);
+  }
+
+  void _onViewModelChanged() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    viewModel
+      ..removeListener(_onViewModelChanged)
+      ..dispose();
+    super.dispose();
   }
 
   @override
@@ -40,125 +55,74 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
       body: Center(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(24),
-          child: SizedBox(
-            width: 390,
-            child: Form(
-              key: viewModel.formKey,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  const CircleAvatar(
-                    radius: 42,
-                    backgroundColor: Color(0xFFEFEDFF),
-                    child: Icon(
-                      Icons.mark_email_read_outlined,
-                      size: 42,
-                      color: purple,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 390),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const CircleAvatar(
+                  radius: 42,
+                  backgroundColor: Color(0xFFEFEDFF),
+                  child: Icon(
+                    Icons.mark_email_read_outlined,
+                    size: 42,
+                    color: purple,
+                  ),
+                ),
+                const SizedBox(height: 28),
+                const Text(
+                  'Check your inbox',
+                  style: TextStyle(fontSize: 26, fontWeight: FontWeight.bold),
+                ),
+                const SizedBox(height: 12),
+                const Text(
+                  'We sent a secure verification link to:',
+                  style: TextStyle(color: Colors.blueGrey),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  widget.email,
+                  style: const TextStyle(fontWeight: FontWeight.bold),
+                ),
+                const SizedBox(height: 20),
+                const Text(
+                  'Open the email and tap the link. Then return here to finish creating your account.',
+                  style: TextStyle(color: Colors.blueGrey, height: 1.5),
+                ),
+                const SizedBox(height: 24),
+                SizedBox(
+                  height: 52,
+                  child: FilledButton(
+                    onPressed: viewModel.isLoading
+                        ? null
+                        : viewModel.checkVerification,
+                    style: FilledButton.styleFrom(
+                      backgroundColor: purple,
+                      foregroundColor: Colors.white,
                     ),
-                  ),
-                  const SizedBox(height: 28),
-
-                  const Text(
-                    'Check your inbox',
-                    style: TextStyle(
-                      fontSize: 26,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-
-                  const Text(
-                    'Enter your 6-digit verification code for',
-                    style: TextStyle(color: Colors.blueGrey),
-                  ),
-                  const SizedBox(height: 6),
-
-                  Text(
-                    widget.email,
-                    style: const TextStyle(fontWeight: FontWeight.bold),
-                  ),
-                  const SizedBox(height: 24),
-
-                  Row(
-                    children: List.generate(6, (index) {
-                      return Expanded(
-                        child: Padding(
-                          padding: EdgeInsets.only(
-                            right: index == 5 ? 0 : 8,
-                          ),
-                          child: TextFormField(
-                            keyboardType: TextInputType.number,
-                            textAlign: TextAlign.center,
-                            maxLength: 1,
-                            inputFormatters: [
-                              FilteringTextInputFormatter.digitsOnly,
-                            ],
-                            style: const TextStyle(fontSize: 22),
-                            decoration: InputDecoration(
-                              counterText: '',
-                              filled: true,
-                              fillColor: Colors.white,
-                              contentPadding:
-                              const EdgeInsets.symmetric(vertical: 14),
-                              border: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(12),
-                              ),
+                    child: viewModel.isLoading
+                        ? const SizedBox(
+                            width: 22,
+                            height: 22,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2.5,
+                              color: Colors.white,
                             ),
-                            validator: (value) =>
-                            value == null || value.isEmpty ? '•' : null,
-                            onChanged: (value) {
-                              if (value.isNotEmpty && index < 5) {
-                                FocusScope.of(context).nextFocus();
-                              }
-                            },
-                          ),
-                        ),
-                      );
-                    }),
+                          )
+                        : const Text("I've verified my email"),
                   ),
-                  const SizedBox(height: 12),
-
-                  TextButton(
-                    onPressed: viewModel.resendCode,
-                    child: const Text(
-                      'Resend code',
-                      style: TextStyle(color: purple),
-                    ),
+                ),
+                const SizedBox(height: 12),
+                TextButton(
+                  onPressed: viewModel.isLoading
+                      ? null
+                      : viewModel.resendVerificationEmail,
+                  child: const Text(
+                    'Resend verification email',
+                    style: TextStyle(color: purple),
                   ),
-                  const SizedBox(height: 20),
-
-                  Container(
-                    padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFEFEDFF),
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                    child: const Text(
-                      'One step closer!\n'
-                          'Email verification helps protect your account.',
-                      style: TextStyle(
-                        color: Colors.blueGrey,
-                        height: 1.6,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 32),
-
-                  SizedBox(
-                    height: 52,
-                    child: FilledButton(
-                      onPressed: () {
-                        viewModel.verify();
-                      },
-                      style: FilledButton.styleFrom(
-                        backgroundColor: purple,
-                        foregroundColor: Colors.white,
-                      ),
-                      child: const Text('Verify & continue'),
-                    ),
-                  ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
         ),
