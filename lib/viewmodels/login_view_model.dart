@@ -54,6 +54,25 @@ class LoginViewModel extends ChangeNotifier {
     }
   }
 
+  Future<bool> loginWithGoogle() async {
+    if (isLoading) return false;
+
+    isLoading = true;
+    notifyListeners();
+
+    try {
+      await _authRepository.signInWithGoogle();
+      onSuccess?.call();
+      return true;
+    } catch (e) {
+      onMessage?.call(friendlyAuthError(e));
+      return false;
+    } finally {
+      isLoading = false;
+      notifyListeners();
+    }
+  }
+
   @override
   void dispose() {
     emailController.dispose();

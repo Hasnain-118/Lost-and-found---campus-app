@@ -1,7 +1,8 @@
-﻿
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:google_sign_in/google_sign_in.dart';
 
 /// Data access contract for authentication and the current campus profile.
 abstract class AuthRepository {
@@ -24,6 +25,8 @@ abstract class AuthRepository {
     required String password,
   });
 
+  Future<void> signInWithGoogle();
+
   Future<void> signUp({
     required String fullName,
     required String email,
@@ -41,6 +44,9 @@ abstract class AuthRepository {
 
 /// Firebase-backed implementation.
 class FirebaseAuthRepository implements AuthRepository {
+  static final Future<void> _googleSignInInitialization = GoogleSignIn.instance
+      .initialize();
+
   bool get _firebaseReady => Firebase.apps.isNotEmpty;
 
   FirebaseAuth? get _auth {
@@ -157,6 +163,54 @@ class FirebaseAuthRepository implements AuthRepository {
         message: 'Please verify your email before logging in.',
       );
     }
+  }
+
+  @override
+  Future<void> signInWithGoogle() async {
+    final auth = _auth;
+
+    if (auth == null) {
+      throw StateError(
+        'Firebase Authentication is not initialized.',
+      );
+    }
+
+    late final UserCredential userCredential;
+    if (kIsWeb) {
+      userCredential = await auth.signInWithPopup(GoogleAuthProvider());
+    } else {
+      await _googleSignInInitialization;
+      final googleUser = await GoogleSignIn.instance.authenticate();
+      final idToken = googleUser.authentication.idToken;
+
+      if (idToken == null) {
+        throw StateError(
+          'Google sign-in is not fully configured. Enable Google in Firebase '
+          'Authentication and update google-services.json with the web OAuth '
+          'client and your Android signing certificate fingerprints.',
+        );
+      }
+
+      final credential = GoogleAuthProvider.credential(idToken: idToken);
+      userCredential = await auth.signInWithCredential(credential);
+    }
+
+    final user = userCredential.user;
+
+    if (user == null) {
+      throw StateError('Google sign-in failed.');
+    }
+
+    await FirebaseFirestore.instance
+        .collection('users')
+        .doc(user.uid)
+        .set({
+      'uid': user.uid,
+      'fullName': user.displayName ?? '',
+      'email': user.email ?? '',
+      'profileImageUrl': user.photoURL ?? '',
+      'updatedAt': FieldValue.serverTimestamp(),
+    }, SetOptions(merge: true));
   }
 
   // ==========================================
@@ -286,6 +340,9 @@ class FirebaseAuthRepository implements AuthRepository {
   String friendlyError(Object error) {
     if (error is FirebaseAuthException) {
       switch (error.code) {
+        case 'operation-not-allowed':
+          return 'This sign-in method is disabled in Firebase Authentication.';
+
         case 'invalid-email':
           return 'Invalid email address format.';
 
@@ -309,6 +366,14 @@ class FirebaseAuthRepository implements AuthRepository {
         case 'too-many-requests':
           return 'Too many attempts. Please try again later.';
 
+        case 'popup-closed-by-user':
+        case 'cancelled-popup-request':
+        case 'web-context-cancelled':
+          return 'Google sign-in was cancelled.';
+
+        case 'account-exists-with-different-credential':
+          return 'An account already exists with this email using another sign-in method.';
+
         case 'network-request-failed':
           return 'Network error. Please check your internet connection.';
 
@@ -316,6 +381,28 @@ class FirebaseAuthRepository implements AuthRepository {
           return error.message ??
               'Authentication failed. Please try again.';
       }
+    }
+
+    if (error is GoogleSignInException) {
+      switch (error.code) {
+        case GoogleSignInExceptionCode.canceled:
+          return 'Google sign-in was cancelled.';
+        case GoogleSignInExceptionCode.clientConfigurationError:
+        case GoogleSignInExceptionCode.providerConfigurationError:
+          return 'Google sign-in is not configured. Enable Google in Firebase '
+              'Authentication, add the Android signing certificate fingerprints, '
+              'and download the updated google-services.json.';
+        default:
+          return error.description ?? 'Google sign-in failed.';
+      }
+    }
+
+    if (error is StateError) {
+      return error.message.toString();
+    }
+
+    if (error is FirebaseException) {
+      return error.message ?? 'Firebase request failed (${error.code}).';
     }
 
     return 'Something went wrong. Please try again.';
